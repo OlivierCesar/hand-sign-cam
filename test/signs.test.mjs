@@ -1,0 +1,32 @@
+// Real detections, plus tilted and mirrored copies, through the shipped classifier.
+import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
+import { score } from '../app/src/signs/crossed-fingers.js'; import { HoldTrigger } from '../app/src/signs/hold.js';
+const data = JSON.parse(fs.readFileSync(new URL('landmarks.json', import.meta.url)));
+const pt = a => a.map(([x, y, z]) => ({ x, y, z }));
+// Turn in the image plane and mirror, in pixels, the same way for both views.
+function change(h, deg, flip) {
+  const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180), f = flip ? -1 : 1;
+  const r = (p, w, H, cx, cy) => { const x = (p.x - cx) * w * f, y = (p.y - cy) * H; return { x: (x * c - y * s) / w + cx, y: (x * s + y * c) / H + cy, z: p.z }; };
+  return { w: h.w, h: h.h, image: pt(h.image).map(p => r(p, h.w, h.h, .5, .5)), world: pt(h.world).map(p => r(p, 1, 1, 0, 0)) };
+}
+const fires = (d, deg = 0, flip = false) => d.hands.some(h => score(change(h, deg, flip)) >= .5);
+const count = (rows, ...a) => rows.filter(d => fires(d, ...a)).length;
+for (const set of ['asl', 'flickr']) test(`${set} photos`, () => {
+  const rows = data.filter(d => d.set === set), P = rows.filter(d => d.label), N = rows.filter(d => !d.label), seen = P.filter(d => d.hands.length);
+  const tp = count(P), fp = count(N), n = N.filter(d => d.hands.length).length;
+  console.log(`${set}: true positives ${tp}/${P.length} photos (${seen.length} where the model found a hand); false positives ${fp}/${n} photos with a hand`);
+  assert.equal(fp, 0); if (set === 'asl') assert.ok(tp / seen.length >= .85);
+});
+test('tilt and mirror', () => {
+  const P = data.filter(d => d.label && d.hands.length), N = data.filter(d => !d.label && d.hands.length); let tp = 0, fp = 0, n = 0;
+  for (const deg of [-60, -30, 0, 30, 60]) for (const flip of [false, true]) { n++; tp += count(P, deg, flip); fp += count(N, deg, flip); }
+  console.log(`tilt and mirror: ${tp}/${P.length * n} true positives, ${fp}/${N.length * n} false positives`);
+  assert.equal(fp, 0); assert.equal(tp, count(P) * n, 'result must not depend on tilt or mirroring');
+});
+test('hold trigger', () => {
+  const run = f => { const t = new HoldTrigger(); const at = []; for (let ms = 0; ms < 6000; ms += 33) if (t.update(f(ms), ms).fired) at.push(ms); return at; };
+  assert.equal(run(ms => ms < 200 ? 1 : 0).length, 0, 'too short');
+  const held = run(() => 1); assert.equal(held.length, 1, 'fires once while held'); assert.ok(held[0] >= 300 && held[0] < 400);
+  assert.equal(run(ms => ms % 330 < 33 ? 0 : 1).length, 1, 'survives a dropped frame');
+  assert.equal(run(ms => ms % 3000 < 1000 ? 1 : 0).length, 2, 'fires again after letting go');
+});

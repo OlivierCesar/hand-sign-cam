@@ -1,0 +1,44 @@
+import { FilesetResolver, HandLandmarker, ImageSegmenter } from '../vendor/mediapipe/vision_bundle.mjs';
+
+const base = new URL('..', import.meta.url).href;
+
+export class Tracker {
+  static async create({ delegate = 'GPU', hands = 2, runningMode = 'VIDEO' } = {}) {
+    const t = new Tracker();
+    const files = await FilesetResolver.forVisionTasks(base + 'vendor/mediapipe/wasm');
+    const make = async d => {
+      t.hands = await HandLandmarker.createFromOptions(files, {
+        baseOptions: { modelAssetPath: base + 'models/hand_landmarker.task', delegate: d },
+        runningMode, numHands: hands, minHandDetectionConfidence: 0.5, minTrackingConfidence: 0.5,
+      });
+      t.seg = await ImageSegmenter.createFromOptions(files, {
+        baseOptions: { modelAssetPath: base + 'models/selfie_multiclass.tflite', delegate: d },
+        runningMode, outputConfidenceMasks: true, outputCategoryMask: false,
+      });
+      t.delegate = d;
+    };
+    try { await make(delegate); } catch (e) { if (delegate === 'CPU') throw e; await make('CPU'); }
+    t.image = runningMode === 'IMAGE';
+    return t;
+  }
+
+  detectHands(src, now, w, h) {
+    const r = this.image ? this.hands.detect(src) : this.hands.detectForVideo(src, now);
+    return r.landmarks.map((image, i) => ({ image, world: r.worldLandmarks[i], side: r.handedness[i]?.[0]?.categoryName, w, h }));
+  }
+
+  // Person mask = 1 - background class. Returns {data: Uint8Array, w, h}, first row = top of the image.
+  segment(src, now) {
+    let out = null;
+    const read = r => {
+      const m = r.confidenceMasks[0];
+      const f = m.getAsFloat32Array();
+      if (!this.buf || this.buf.length !== f.length) this.buf = new Uint8Array(f.length);
+      for (let i = 0; i < f.length; i++) this.buf[i] = 255 * (1 - f[i]);
+      out = { data: this.buf, w: m.width, h: m.height };
+    };
+    if (this.image) this.seg.segment(src, read); else this.seg.segmentForVideo(src, now, read);
+    return out;
+  }
+  close() { this.hands?.close(); this.seg?.close(); }
+}
