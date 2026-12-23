@@ -72,9 +72,24 @@ export function target(gl, w, h, { hdr = true, mips = false, depth = false } = {
   return t;
 }
 
+// Multisampled twin of a target, for clean polygon edges. resolve() copies it into the target.
+export function smooth(gl, t, samples = 4) {
+  const n = Math.min(samples, gl.getParameter(gl.MAX_SAMPLES)), m = { w: t.w, h: t.h, fbo: gl.createFramebuffer(), rb: gl.createRenderbuffer(), rb2: gl.createRenderbuffer() };
+  gl.bindFramebuffer(gl.FRAMEBUFFER, m.fbo);
+  for (const [rb, fmt, at] of [[m.rb, gl.RGBA16F, gl.COLOR_ATTACHMENT0], [m.rb2, gl.DEPTH_COMPONENT16, gl.DEPTH_ATTACHMENT]]) {
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, fmt, t.w, t.h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, rb);
+  }
+  return m;
+}
+export function resolve(gl, m, t) {
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, m.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fbo);
+  gl.blitFramebuffer(0, 0, m.w, m.h, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+}
+
 export function free(gl, t) {
   if (!t) return;
-  gl.deleteTexture(t.tex);
+  if (t.tex) gl.deleteTexture(t.tex);
+  if (t.rb2) gl.deleteRenderbuffer(t.rb2);
   if (t.fbo) gl.deleteFramebuffer(t.fbo);
   if (t.rb) gl.deleteRenderbuffer(t.rb);
 }

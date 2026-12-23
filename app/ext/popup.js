@@ -1,0 +1,10 @@
+import { effects } from '../src/effects/index.js';
+const $ = id => document.getElementById(id), st = chrome.storage.local, s = await st.get();
+for (const e of effects) $('effect').add(new Option(e.label, e.id));
+$('effect').value = s.effect || effects[0].id; $('on').checked = !!s.on; $('calm').checked = !!s.settings?.calm;
+const say = () => { $('state').textContent = $('on').checked ? 'On. Reload the meeting tab, or turn your camera off and on.' : 'Off. Meetings get your normal camera.'; }; say();
+$('on').onchange = () => { st.set({ on: $('on').checked }); say(); };
+$('effect').onchange = () => st.set({ effect: $('effect').value });
+$('calm').onchange = () => st.set({ settings: { ...s.settings, calm: $('calm').checked } });
+$('fire').onclick = () => st.set({ fire: Date.now() });
+$('open').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('index.html') });

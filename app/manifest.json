@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Hand Sign Cam",
+  "version": "0.1.0",
+  "description": "Hand-sign effects on your own camera in Google Meet, Teams and Zoom in the browser. Runs on this computer only. Off until you turn it on.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "action": { "default_title": "Hand Sign Cam", "default_popup": "ext/popup.html" },
+  "content_security_policy": { "extension_pages": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'" },
+  "content_scripts": [
+    { "matches": ["https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*", "https://*.zoom.us/*"], "js": ["ext/page.js"], "run_at": "document_start", "world": "MAIN", "all_frames": true },
+    { "matches": ["https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*", "https://*.zoom.us/*"], "js": ["ext/bridge.js"], "run_at": "document_start", "all_frames": true }
+  ],
+  "web_accessible_resources": [{ "resources": ["ext/frame.html"], "matches": ["https://meet.google.com/*", "https://teams.microsoft.com/*", "https://teams.live.com/*", "https://teams.cloud.microsoft/*", "https://*.zoom.us/*"] }]
+}

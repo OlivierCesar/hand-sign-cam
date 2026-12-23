@@ -1,0 +1,60 @@
+import { Tracker } from './tracker.js'; import { Engine, DEFAULTS } from './engine.js'; import { effects } from './effects/index.js';
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), KEY = 'hand-sign-cam';
+const saved = JSON.parse(localStorage.getItem(KEY) || '{}'), calmDefault = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S = { ...DEFAULTS, calm: calmDefault, sound: false, effect: effects[0].id, camera: '', ...saved }, save = () => localStorage.setItem(KEY, JSON.stringify(S));
+for (const k of ['effect', 'camera', 'quality']) if (q.has(k)) S[k] = q.get(k);
+for (const k of ['calm', 'mirror', 'sound', 'sign']) if (q.has(k)) S[k] = q.get(k) === '1';
+for (const k of ['intensity', 'hold']) if (q.has(k) && isFinite(+q.get(k))) S[k] = +q.get(k);
+const video = document.createElement('video'); video.muted = true; video.playsInline = true;
+let eng, audio, playing, stream; const current = () => effects.find(e => e.id === S.effect) || effects[0];
+
+const clean = on => document.body.classList.toggle('clean', on);
+const status = t => { $('status').textContent = t; };
+function describe() { $('about').textContent = current().about || ''; if (eng) $('signName').textContent = eng.sign.label; }
+function playSound(tl) { playing?.stop(); playing = null; if (!S.sound || !current().sound) return; audio ||= new AudioContext(); audio.resume(); const g = audio.createGain(); g.gain.value = 0.5; g.connect(audio.destination); playing = current().sound(audio, g, tl); }
+
+async function openCamera() {
+  stream?.getTracks().forEach(t => t.stop());
+  const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+  const get = v => navigator.mediaDevices.getUserMedia({ video: v });
+  try { stream = await get({ ...size, ...(S.camera ? { deviceId: { exact: S.camera } } : {}) }); } catch (e) { if (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError') throw e; stream = await get(size); }
+  video.srcObject = stream; await video.play();
+  const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); $('camera').replaceChildren(...list.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId)));
+  $('camera').value = stream.getVideoTracks()[0].getSettings().deviceId; stream.getVideoTracks()[0].onended = () => status('Camera stopped. Pick a camera to continue.');
+}
+let last = 0, shown = 0, count = 0, since = 0;
+function draw() {
+  if (!eng || video.readyState < 2) return; const now = Math.max(last + 1, performance.now()); last = now;
+  eng.frame(video, video.videoWidth, video.videoHeight, now); count++;
+  if (now - shown > 120) { shown = now; $('meter').firstChild.style.transform = `scaleX(${eng.playing ? 1 : eng.progress})`; if (!eng.playing) status(!S.sign ? 'Hand sign is off' : eng.handsSeen ? 'Hand seen. Cross index and middle.' : 'Show your hand'); }
+  if (now - since > 1000) { $('perf').textContent = `${Math.round(count * 1000 / (now - since))} frames per second`; count = 0; since = now; }
+}
+const loop = () => { draw(); video.requestVideoFrameCallback(loop); };
+// Browsers pause drawing in covered windows; a small worker clock keeps the output alive.
+const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)']))); ticker.onmessage = () => { if (performance.now() - last > 90) draw(); };
+
+async function start() {
+  $('start').disabled = true; $('start').textContent = 'Starting'; $('err').textContent = '';
+  try {
+    if (!navigator.mediaDevices) throw new Error('Open this page at http://localhost, not as a file.');
+    await openCamera(); const tracker = await Tracker.create();
+    eng = new Engine($('view'), { effect: current(), tracker, settings: S }); eng.settings = S; window.engine = eng;
+    eng.on('start', playSound); eng.on('phase', p => { if (p !== 'idle') status(p[0].toUpperCase() + p.slice(1)); });
+    describe(); $('intro').hidden = true; $('panel').hidden = false; if (q.get('clean') === '1') clean(true); loop();
+  } catch (e) {
+    const known = { NotAllowedError: 'The camera is blocked. Allow it from the icon in the address bar, then try again.', NotFoundError: 'No camera found. Plug one in, then try again.', NotReadableError: 'Another app is using the camera. Close it, then try again.' };
+    $('err').textContent = known[e.name] || e.message; $('start').disabled = false; $('start').textContent = 'Try again'; console.error(e);
+  }
+}
+for (const e of effects) $('effect').add(new Option(e.label, e.id));
+const show = () => { for (const k of ['effect', 'quality', 'intensity', 'hold']) $(k).value = S[k]; for (const k of ['sign', 'mirror', 'calm', 'sound']) $(k).checked = S[k]; $('calm0').checked = S.calm; $('intensityOut').textContent = Math.round(S.intensity * 100) + '%'; $('holdOut').textContent = S.hold + ' s'; describe(); };
+for (const k of ['sign', 'mirror', 'calm', 'sound']) $(k).onchange = () => { S[k] = $(k).checked; if (k === 'sound' && !S.sound) playing?.stop(); save(); show(); };
+$('calm0').onchange = () => { S.calm = $('calm0').checked; save(); show(); };
+for (const k of ['intensity', 'hold']) $(k).oninput = () => { S[k] = +$(k).value; save(); show(); };
+$('quality').onchange = () => { S.quality = $('quality').value; save(); };
+$('effect').onchange = () => { S.effect = $('effect').value; playing?.stop(); eng.setEffect(current()); save(); show(); };
+$('camera').onchange = async () => { S.camera = $('camera').value; save(); try { await openCamera(); } catch (e) { status('That camera did not open. Pick another.'); } };
+const fire = () => eng?.trigger(eng.handsSeen ? null : { x: 0.5, y: 0.45 });
+$('fire').onclick = fire; $('start').onclick = start; $('clean').onclick = () => clean(true);
+addEventListener('keydown', e => { if (!eng || e.repeat || e.target.matches('input[type=range],select')) return; if (e.code === 'Space') { e.preventDefault(); fire(); } else if (e.key === 'Escape') { eng.stop(); playing?.stop(); clean(false); } else if (e.key === 'h' || e.key === 'H') clean(!document.body.classList.contains('clean')); });
+show(); if (q.get('clean') === '1') start(); // OBS mode: no clicks needed

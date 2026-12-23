@@ -19,6 +19,8 @@ export class Tracker {
     };
     try { await make(delegate); } catch (e) { if (delegate === 'CPU') throw e; await make('CPU'); }
     t.image = runningMode === 'IMAGE';
+    // The first run compiles GPU programs (2-3 s). Do it now, not in the middle of an effect.
+    if (!t.image) { const c = new OffscreenCanvas(1280, 720); c.getContext('2d').fillRect(0, 0, 1280, 720); for (let i = 1; i < 4; i++) { t.detectHands(c, i, 1280, 720); t.segment(c, i); } }
     return t;
   }
 

@@ -4,3 +4,6 @@ refs/*
 .env*
 *.log
 NOTES.md
+
+# Photos of people: licensed, but private faces stay out of the repo
+test/assets/person-*.jpg

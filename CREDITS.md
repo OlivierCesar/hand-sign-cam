@@ -1,0 +1,12 @@
+# Credits
+
+| What | Source | Licence |
+|---|---|---|
+| MediaPipe Tasks Vision 1.5.0 (`app/vendor/mediapipe`) | [Google, npm](https://www.npmjs.com/package/@mediapipe/tasks-vision) | Apache 2.0, text in that folder |
+| Hand landmark and person mask models (`app/models`) | [Google MediaPipe models](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) | Apache 2.0 |
+| `test/assets/hand.jpg`, and the hand in `docs/demo.jpg` (cropped, effect added behind it) | [ronibandini/AmericanSignLanguage](https://huggingface.co/datasets/ronibandini/AmericanSignLanguage), letter R | MIT |
+| `test/assets/crossed.jpg` (resaved) | ["liar liar" by alexa fades away](https://www.flickr.com/photos/50728466@N06/7793770020) | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| `test/landmarks.json`: hand point coordinates measured from photos, no images | [EitanG98/asl_letters](https://huggingface.co/datasets/EitanG98/asl_letters) (Unlicense), the MIT set above, and Flickr photos. Each row names its source, author and licence | as listed per row |
+
+Two more CC BY 2.0 portraits were used for local tests. They show private people, so they are not in this repo.
+All shaders and sounds in `app/src/effects/gilded` were written for this project.
