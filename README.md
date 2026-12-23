@@ -1,10 +1,15 @@
 # Hand Sign Cam
 
-Cross your index and middle finger in front of your webcam and the room breaks apart. Works in Google Meet, Teams and Zoom.
+Cross your index and middle finger in front of your webcam and open **Infinite Void** behind you. Made for Google Meet, Teams and Zoom.
 
-![Four moments of the Gilded Hollow effect behind a hand making the sign](docs/demo.jpg)
+![Four moments of the Infinite Void effect behind a hand making the sign](docs/demo.jpg)
 
-**Gilded Hollow** is an original effect: gold cracks race out from your fingertips, everything goes dark for a beat, the room falls away like broken porcelain, and you stand inside a vast jade bowl held together by molten gold. Then the pieces fly back and heal.
+| Effect | What happens |
+|---|---|
+| **Infinite Void** (default) | The room goes dark, light rushes out of your fingers, and a black sun with a burning rim opens in deep space. At the end the void is pulled back into your hand |
+| **Gilded Hollow** | An original effect: gold cracks race out from your fingertips, the room falls away like broken porcelain, and you stand inside a vast bowl mended with molten gold |
+
+> **Unofficial fan project.** Infinite Void is a homage to Satoru Gojo's domain expansion in *Jujutsu Kaisen* by Gege Akutami. It is not affiliated with, or endorsed by, the author, Shueisha or MAPPA. All code, visuals and sounds here were made from scratch: no frames, art or audio from the show. The character and the technique's name belong to their owners.
 
 > **Light warning.** Effects contain a bright pulse and fast moving light. Turn on **Reduced flash** if you, or anyone in your call, is sensitive to light.
 
@@ -72,7 +77,7 @@ Keep the clean window open and not minimised. You can add settings to the addres
 | Separate Flickr photos | 1 of 9 crossed; 0 of 8 wrong. Hands behind backs, close-ups and dark shots are missed |
 | Same hands tilted up to 60 degrees and mirrored | 230 of 280 crossed, 0 of 2,540 wrong (calculated from the detected points) |
 | Speed at 1280 x 720, RTX 3060 Ti, Chrome through Direct3D 11 | Keeps up with a 25 fps test video. About 15 ms a frame, most of it the person mask |
-| Flashes | At most 2 a second over a quarter of the picture (limit is 3) |
+| Flashes a second, over a quarter of the picture (limit is 3) | Infinite Void: 3, or 2 with Reduced flash. Gilded Hollow: 2 |
 
 The thresholds were tuned on the sign-language photos, so only the Flickr row is an independent check. Not tested: a real webcam, OBS itself, weaker computers.
 
@@ -80,7 +85,7 @@ The thresholds were tuned on the sign-language photos, so only the Flickr row is
 
 - A sign is a file in `app/src/signs`: `id`, `label`, `score(hand)` from 0 to 1, `anchor(hand)`.
 - An effect is a module in `app/src/effects`: names, a `timeline`, a WebGL2 `render`, and optional `sound`. Copy `gilded` and add yours to `index.js`. The first in the list is the default.
-- Preview without a webcam: `node dev/shots.mjs test/assets/hand.jpg out gilded-hollow 0.52,0.12 0.8,1.4,2.1,6`
+- Preview without a webcam: `node dev/shots.mjs test/assets/hand.jpg out/hand infinite-void 0.52,0.12 0.4,0.8,1.15,5`
 
 Tests: `npm install`, then `npm test`.
 

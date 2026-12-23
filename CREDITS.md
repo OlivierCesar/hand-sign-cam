@@ -9,4 +9,4 @@
 | `test/landmarks.json`: hand point coordinates measured from photos, no images | [EitanG98/asl_letters](https://huggingface.co/datasets/EitanG98/asl_letters) (Unlicense), the MIT set above, and Flickr photos. Each row names its source, author and licence | as listed per row |
 
 Two more CC BY 2.0 portraits were used for local tests. They show private people, so they are not in this repo.
-All shaders and sounds in `app/src/effects/gilded` were written for this project.
+All shaders and sounds in `app/src/effects` were written for this project. Infinite Void is an unofficial fan homage to *Jujutsu Kaisen* (Gege Akutami); no material from the show is used.
