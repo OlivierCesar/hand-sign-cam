@@ -1,6 +1,6 @@
 // Real detections, plus tilted and mirrored copies, through the shipped classifier.
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
-import { score } from '../app/src/signs/crossed-fingers.js'; import { score as point } from '../app/src/signs/two-index.js'; import { HoldTrigger } from '../app/src/signs/hold.js';
+import { score } from '../app/src/signs/crossed-fingers.js'; import { score as point } from '../app/src/signs/two-index.js'; import { signs } from '../app/src/signs/index.js'; import { HoldTrigger } from '../app/src/signs/hold.js';
 const data = JSON.parse(fs.readFileSync(new URL('landmarks.json', import.meta.url)));
 const pt = a => a.map(([x, y, z]) => ({ x, y, z }));
 // Turn in the image plane and mirror, in pixels, the same way for both views.
@@ -30,6 +30,12 @@ test('one index finger up', () => {
   console.log(`index up: ${tp}/${P.length} photos (${seen.length} where the model found a hand); wrongly accepted ${fp}/${N.length * 10} with tilt and mirror`, wrong);
   assert.ok(fp / (N.length * 10) < .02); assert.ok(tp / seen.length >= .75); assert.equal(tilted, tp * 10);
 });
+for (const [id, letter, least] of [['three-up', 'W', .85], ['thumb-pinky', 'Y', .75]]) test(id, () => {
+  const s = signs.find(x => x.id === id), hit = (d, deg = 0, flip = false) => d.hands.some(h => s.score(change(h, deg, flip)) >= .5), P = data.filter(d => d.sign === letter && d.hands.length), N = data.filter(d => d.sign !== letter && d.hands.length), wrong = {}; let tp = 0, fp = 0;
+  for (const deg of [-60, -30, 0, 30, 60]) for (const flip of [false, true]) { tp += P.filter(d => hit(d, deg, flip)).length; for (const d of N) if (hit(d, deg, flip)) { fp++; wrong[d.sign] = (wrong[d.sign] || 0) + 1; } }
+  console.log(`${id}: ${P.filter(d => hit(d)).length}/${P.length} hands; wrongly accepted ${fp}/${N.length * 10} with tilt and mirror`, wrong); assert.ok(tp / (P.length * 10) >= least); assert.ok(fp / (N.length * 10) < .01);
+});
+test('one hand never makes two signs', () => { for (const d of data) for (const h of d.hands) assert.ok(signs.filter(s => s.score(change(h, 0, false)) >= .5).length < 2, d.sign); });
 test('hold trigger', () => {
   const run = f => { const t = new HoldTrigger(); const at = []; for (let ms = 0; ms < 6000; ms += 33) if (t.update(f(ms), ms).fired) at.push(ms); return at; };
   assert.equal(run(ms => ms < 200 ? 1 : 0).length, 0, 'too short');

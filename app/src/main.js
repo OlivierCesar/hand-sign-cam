@@ -63,6 +63,8 @@ for (const slot of SLOTS) {
   $(el + 'Off').onclick = async () => { await voice.setClip(id, null); showClip(slot); };
   showClip(slot);
 }
- $('fire').onclick = fire; $('start').onclick = start; $('clean').onclick = () => clean(true);
+ // Five seconds to walk out of the picture, then remember the room.
+$('room').onclick = () => { let n = 5; $('room').disabled = true; const tick = () => { if (n) { $('room').textContent = `Step out of view: ${n--}`; setTimeout(tick, 1000); return; } const ok = eng?.saveRoom(); $('room').textContent = ok ? 'Room saved' : 'An effect was playing. Try again'; setTimeout(() => { $('room').textContent = 'Save empty room'; $('room').disabled = false; }, 2500); }; tick(); };
+$('fire').onclick = fire; $('start').onclick = start; $('clean').onclick = () => clean(true);
 addEventListener('keydown', e => { if (!eng || e.repeat || e.target.matches('input[type=range],select')) return; if (e.code === 'Space') { e.preventDefault(); fire(); } else if (e.key === 'Escape') { eng.stop(); snd.stop(); clean(false); } else if (e.key === 'h' || e.key === 'H') clean(!document.body.classList.contains('clean')); });
 show(); if (q.get('clean') === '1') start(); // OBS mode: no clicks needed

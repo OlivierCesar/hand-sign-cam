@@ -28,5 +28,6 @@ addEventListener('message', async e => {
 });
 chrome.storage.onChanged.addListener(ch => {
   if (ch.sound) { snd.on = ch.sound.newValue; if (!snd.on) snd.stop(); } if (ch.mic) mic = ch.mic.newValue; wake();
+  if (ch.room && engines.size) setTimeout(() => { let ok = false; for (const e of engines) if (performance.now() - e.last < 1000) ok = e.saveRoom() || ok; chrome.storage.local.set({ roomSaved: { ok, at: Date.now() } }); }, 5000);
   for (const e of engines) { if (ch.settings) Object.assign(e.settings, ch.settings.newValue, { mirror: false }); if (ch.effect) e.setEffect(pick({ effect: ch.effect.newValue })); if (ch.fire) e.trigger({ x: 0.5, y: 0.45 }); }
 });

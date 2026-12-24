@@ -1,6 +1,6 @@
 # Hand Sign Cam
 
-Make a hand sign in front of your webcam: open **Infinite Void** behind you, or fire **Hollow Purple** at the camera. Made for Google Meet, Teams and Zoom.
+Make a hand sign in front of your webcam: open **Infinite Void** behind you, fire **Hollow Purple** at the camera, or vanish. Made for Google Meet, Teams and Zoom.
 
 ![Top: three moments of Infinite Void behind a hand. Bottom: three moments of Hollow Purple](docs/demo.jpg)
 
@@ -10,8 +10,10 @@ Hand photos with the effects added. With a face in view, the hair and eyes chang
 |---|---|---|
 | **Infinite Void** (default) | Index and middle finger crossed, the others folded | Lines of light rush out of your fingers, the picture goes white, and a black hole with a pale rainbow ring opens in deep space. White paint tears across it and brings the room back |
 | **Hollow Purple** | One index finger up, other fingers folded, then the same with your other hand | A sphere lights up on each finger as it goes up: red on the right, blue on the left. Touch your fingers together and they merge into purple. It stays on your right index, then leaves as a beam that takes over the picture |
+| **Paper Flock** | Three fingers up: index, middle and ring | You fold into a flock of paper birds that flies away and leaves the room empty. Then they fly back and become you |
+| **Be Right Back** | Thumb and little finger out, the others folded | A burst of smoke, and a cardboard box with a "brb" note sits where you were. Another burst, and you are back |
 
-Both signs work at the same time; you do not need to switch. During Infinite Void and Hollow Purple your hair turns white and floats a little, and your eyes glow blue.
+All signs work at the same time; you do not need to switch. During Infinite Void and Hollow Purple your hair turns white and floats a little, and your eyes glow blue.
 
 > **Unofficial fan project.** Infinite Void and Hollow Purple are a homage to Satoru Gojo's techniques in *Jujutsu Kaisen* by Gege Akutami. It is not affiliated with, or endorsed by, the author, Shueisha or MAPPA. All code, visuals and sounds here were made from scratch: no frames, art or audio from the show. The character and the techniques' names belong to their owners.
 
@@ -36,6 +38,8 @@ On Mac or Linux, run `node server.mjs` and open http://localhost:4173.
 | H | Hide or show the controls |
 
 **Voice.** There is no voice by default. Pick an audio file under **Void voice** or **Purple voice**; it stays in your browser. Or put files in `app/voice/` (ignored by git) with a `clips.json` such as `{"hollow-purple": {"file": "mine.mp3", "hit": 10.5}}`. `hit` is the second where the blast happens: the clip then starts when both spheres are lit, and the beam waits for that moment. This project contains no audio from the show; only add clips you have the right to use.
+
+**Save empty room.** Paper Flock and Be Right Back need to know what is behind you. The app remembers the parts it has seen as you move and guesses the rest, which looks blurry. For a clean result, press **Save empty room**, step out of view and wait 5 seconds. Do it again if you move the camera. The room picture stays in memory and is gone when you close the page.
 
 ## Use it in a call
 
@@ -85,8 +89,11 @@ Keep the clean window open and not minimised. You can add settings to the addres
 | Same hands tilted up to 60 degrees and mirrored | 230 of 280 crossed, 0 of 2,630 wrong (calculated from the detected points) |
 | One index finger up (letter D). One such hand starts Hollow Purple | 19 of 26. The model found no hand in 5 |
 | Other hands wrongly accepted as an index finger, tilted and mirrored too | 40 of 2,580, mostly a hooked index finger |
+| Three fingers up (letter W) / thumb and little finger out (letter Y), hands the model found | 13 of 13 / 8 of 8 |
+| Other hands wrongly accepted for those two, tilted and mirrored too | 0 of 2,780 / 10 of 2,830, all one hand with only the little finger up |
+| Person replaced by a saved room, average difference from the real room (0 to 255) | Under 1, on still photos |
 | Speed at 1280 x 720, RTX 3060 Ti, Chrome through Direct3D 11 | Keeps up with a 25 fps test video. About 15 ms a frame, most of it the person mask |
-| Flashes a second, over a quarter of the picture (limit is 3) | 2 or fewer for every effect, also with Reduced flash |
+| Flashes a second, over a quarter of the picture (limit is 3) | 3 or fewer for every effect; 2 or fewer with Reduced flash |
 
 The thresholds were tuned on the sign-language photos, so only the Flickr row is an independent check. The two-hand sign was tested on a video made from photos. Not tested: a real webcam, OBS itself, weaker computers.
 

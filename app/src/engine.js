@@ -76,6 +76,8 @@ export class Engine {
     const v = readFace(pts, p => { const o = this.c.toOutput(p, this.settings.mirror); return { x: (o.x - 0.5) * a, y: 0.5 - o.y }; });
     if (!F.v) F.v = v; else { const move = Math.hypot(v[17] - F.v[17], v[18] - F.v[18]) / v[19], k = Math.min(1, 0.45 + move * 8); F.v = F.v.map((x, i) => x + (v[i] - x) * k); }
   }
+  // Call this when nobody is in view: the whole picture is the room.
+  saveRoom() { if (this.playing || !this.last) return false; this.c.learn(true); return true; }
   // While an effect that stays on the hand plays: follow the hand nearest to where it was.
   follow(src, now, w, h) {
     let near = null, far = 0.3; for (const hand of this.tracker.detectHands(src, now, w, h)) { const p = this.c.toOutput(this.live.sign.anchor(hand), this.settings.mirror), d = Math.hypot(p.x - this.hand.x, p.y - this.hand.y); if (d < far) { far = d; near = p; } }
@@ -88,6 +90,8 @@ export class Engine {
     if (this.tracker && s.sign && !this.playing && this.n % 2 === 0) {
       const slot = this.look(src, now, sw, sh); if (slot) this.trigger(null, now, slot);
     }
+    // Between effects, look at the room about twice a second, so it is known when you vanish.
+    if (this.tracker && !this.playing && this.n % 15 === 1 && this.slots.some(x => x.effect.needsRoom)) { const m = this.tracker.segment(src, now); if (m) { c.resetMask(); c.setMask(m, s.mirror); c.learn(); } }
     const d = clock(); let q = LEVELS[s.quality === 'auto' ? this.level : +s.quality], tl = null, e = d;
     if (this.playing) {
       const t = (now - this.t0) / 1000, dt = Math.min(0.4, (now - (this.prev || now)) / 1000); if (this.tips) this.glide(dt, now);
@@ -95,7 +99,7 @@ export class Engine {
       if (tl.phase === 'done') { this.stop(); tl = null; for (const x of this.slots) x.hold.update(0, now); }
       else {
         if (tl.phase !== this.phase) this.emit('phase', this.phase = tl.phase);
-        if (this.tracker && (c.fresh || this.n % q.segEvery === 0)) { const m = this.tracker.segment(src, now); if (m) c.setMask(m, s.mirror); }
+        if (this.tracker && (c.fresh || this.n % q.segEvery === 0)) { const m = this.tracker.segment(src, now); if (m) { c.setMask(m, s.mirror); if (this.live.effect.needsRoom) c.learn(); } }
         if (tl.follow && this.tracker && s.sign && this.n % 2 === 0 && now !== this.t0) { if (this.tips) this.assign(this.tracker.detectHands(src, now, sw, sh), now); else if (!this.run) this.follow(src, now, sw, sh); }
         if (tl.awake > 0 && this.tracker && (this.n % 2 || !this.face)) this.look2(src, now);
         if (this.face) this.face.sure += (this.face.goal - this.face.sure) * (1 - Math.exp(-dt * 6));
