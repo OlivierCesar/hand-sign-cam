@@ -9,7 +9,7 @@ Hand photos with the effects added. With a face in view, the hair and eyes chang
 | Effect | Sign | What happens |
 |---|---|---|
 | **Infinite Void** (default) | Index and middle finger crossed, the others folded | Lines of light rush out of your fingers, the picture goes white, and a black hole with a pale rainbow ring opens in deep space. White paint tears across it and brings the room back |
-| **Hollow Purple** | One index finger up, other fingers folded, then the same with your other hand | A sphere lights up on each finger as it goes up: red on the right, blue on the left. Touch your fingers together and they merge into purple. It stays on your right index, then leaves as a beam that takes over the picture |
+| **Hollow Purple** | One index finger up, other fingers folded, then the same with your other hand | The room goes black and a glowing planet lights up on each finger: red on the right, blue on the left. Touch your fingers together and they swirl into purple. It stays on your right index with lightning and floating rocks, then leaves as a beam that takes over the picture |
 | **Crow Clone** | Three fingers up: index, middle and ring | You go black and burst into a flock of crows. They fly off, some right past the camera, and the room is empty. Then they come back and become you |
 | **Substitution** | Thumb and little finger out, the others folded | A burst of white smoke, and a log hangs where you were, drops and bounces. Another burst, and you are back |
 
