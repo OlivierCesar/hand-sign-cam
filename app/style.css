@@ -25,7 +25,6 @@ input[role=switch]:checked{background:var(--accent)}input[role=switch]:checked::
 #meter{display:block;height:3px;background:var(--line);margin-top:6px}#meter i{display:block;height:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
 #intro{position:fixed;inset:0;background:var(--ground);display:grid;place-items:center;padding:24px;z-index:2}#intro>div{max-width:420px;display:grid;gap:16px}
 .warn{border-left:3px solid var(--warn);padding-left:12px;color:var(--warn)}#err{color:#ff9d8a}
-.popup{display:grid;grid-template-columns:none;gap:12px;width:300px;height:auto;padding:16px}.popup h1{font-size:18px;line-height:24px}.buttons{display:grid;gap:8px}
 body.clean{display:block;background:#000;cursor:none}body.clean #stage{padding:0;height:100vh}body.clean #view{width:100vw;height:100vh;max-height:none;object-fit:contain;border-radius:0}body.clean #panel,body.clean #badge{display:none}
 @media(max-width:760px){body{grid-template-columns:1fr;overflow:auto;height:auto}#panel{width:auto;border-left:0}#stage{padding:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

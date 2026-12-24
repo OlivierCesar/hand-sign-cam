@@ -2,6 +2,8 @@ import { Tracker } from '../src/tracker.js'; import { Engine } from '../src/engi
 let tracker, owner = null, tap = null, mic = false; const engines = new Set(), snd = self.snd = new Sound(effects);
 const pick = s => effects.find(x => x.id === s.effect) || effects[0];
 const wake = () => { if (snd.on && !snd.running) snd.ready(); if (mic && snd.ctx && !tap) listen(); };
+// What the extension's menu shows. The time lets it notice when no camera is running any more.
+const tell = (state, fps = 0) => chrome.storage.local.set({ status: { state, fps, at: Date.now() } }).catch(() => {});
 // For "Let the call hear it": copy what is playing and send it to the page, which adds it to the microphone. Silence is not sent.
 function listen() {
   tap = snd.ctx.createMediaStreamDestination(); snd.master.connect(tap); const r = new MediaStreamTrackProcessor({ track: tap.stream.getAudioTracks()[0] }).readable.getReader(); let quiet = 99;
@@ -10,14 +12,15 @@ function listen() {
 }
 addEventListener('message', async e => {
   const port = e.ports[0]; if (e.data !== 'port' || !port) return;
-  const s = await chrome.storage.local.get(), canvas = new OffscreenCanvas(1280, 720); let eng; snd.on = s.sound !== false; mic = !!s.mic; wake();
+  tell('loading'); const s = await chrome.storage.local.get(), canvas = new OffscreenCanvas(1280, 720); let eng; snd.on = s.sound !== false; mic = !!s.mic; wake();
   try { tracker ||= Tracker.create(); eng = new Engine(canvas, { effect: pick(s), effects, tracker: await tracker, settings: { ...s.settings, mirror: false } }); } catch (err) { console.error(err); return; }
   // A meeting can open the camera twice (preview and call). Only one of them may make sound at a time.
   const mine = () => owner?.eng === eng, taken = () => owner && !mine() && owner.eng.playing && performance.now() - owner.eng.last < 1000;
   eng.on('start', x => { if (taken()) return; owner = { eng, port }; snd.start(x); }); eng.on('phase', p => { if (mine()) snd.phase(p, eng); }); eng.talk = () => mine() && snd.on && snd.running ? voice.talk() : 0;
-  engines.add(eng); let last = 0, n = 0;
+  engines.add(eng); let last = 0, n = 0, told = 0, frames = 0;
   port.onmessage = ({ data }) => {
     const now = Math.max(last + 1, performance.now()); last = now; if (n++ % 30 === 0) wake();
+    frames++; if (now - told > 1000) { tell(eng.playing ? 'playing' : 'ready', told ? Math.round(frames * 1000 / (now - told)) : 0); told = now; frames = 0; }
     try { eng.frame(data.bmp, data.bmp.width, data.bmp.height, now); data.bmp.close(); const bmp = canvas.transferToImageBitmap(); port.postMessage({ bmp, ts: data.ts }, [bmp]); }
     catch (err) { console.error(err); port.close(); }
   };
