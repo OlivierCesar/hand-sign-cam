@@ -13,7 +13,6 @@ export const id = 'infinite-void';
 export const label = 'Infinite Void';
 export const about = 'Domain expansion: lines of light rush out of your crossed fingers, then a black hole opens behind you and white tears through space.';
 export const sign = 'crossed-fingers';
-export const line = 'Infinite... Void.'; // what the computer voice says, see voice.js
 export const phases = { dark: 0.4, tunnel: 1.9, drift: 0.8, flood: 1.9 }; // "void" lasts for the duration setting
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));

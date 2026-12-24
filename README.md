@@ -36,7 +36,7 @@ On Mac or Linux, run `node server.mjs` and open http://localhost:4173.
 | Esc | Stop, and show the controls |
 | H | Hide or show the controls |
 
-**Voice.** With **Sound** on, a voice installed on your computer says the name of Infinite Void and Hollow Purple. To use another one, pick an audio file under **Void voice** or **Purple voice**. It stays in your browser. This project contains no audio from the show; only add clips you have the right to use.
+**Voice.** There is no voice by default. Pick an audio file under **Void voice** or **Purple voice**; it stays in your browser. Or put files in `app/voice/` (ignored by git) with a `clips.json` such as `{"hollow-purple": {"file": "mine.mp3", "hit": 10.5}}`. `hit` is the second where the blast happens: the clip then starts when both spheres are lit, and the beam waits for that moment. This project contains no audio from the show; only add clips you have the right to use.
 
 ## Use it in a call
 

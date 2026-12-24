@@ -15,7 +15,6 @@ export const id = 'hollow-purple';
 export const label = 'Hollow Purple';
 export const about = 'Raise both index fingers: red on the right, blue on the left. Touch them together to make purple. It stays on your right index, then locks on and fires at the middle of the camera.';
 export const sign = 'two-index';
-export const line = 'Hollow... Purple.'; // what the computer voice says, see voice.js
 export const phases = { red: 0.9, blue: 0.9, hold: 1.4, merge: 1.4, purple: 2.3, beam: 1.9, after: 2.2 }; // hold lasts until your fingers touch
 export const warmAt = [0.5, 2.5, 4.2, 6, 7.3, 8.3, 9.4];
 
@@ -27,10 +26,10 @@ const names = Object.keys(phases), LOCK = 0.35, TOUCH = 0.17; // fingertip dista
 // One performance. step(dt, tips) moves it on and returns everything the picture needs. Points: centre 0, height 1, y up.
 export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false } = {}) {
   const P = p => ({ x: (p.x - 0.5) * aspect, y: 0.5 - p.y }), home = P(at);
-  let n = 0, ts = 0, T = 0, R = home, L = home, from = null, gap = 1, quit = 0, front = 0, locked = null;
-  const next = () => { ts -= phases[names[n]]; n++; };
+  let n = 0, ts = 0, T = 0, R = home, L = home, from = null, gap = 1, quit = 0, front = 0, locked = null, extra = 0; // extra: how much longer the purple sphere waits for a spoken clip
+  const len = () => phases[names[n]] + (n === 4 ? extra : 0), next = talk => { ts -= len(); n++; if (n === 4) extra = talk; };
   return {
-    step(dt, tips, { calm = false } = {}) {
+    step(dt, tips, { calm = false, talk = 0 } = {}) {
       T += dt; ts += dt; const phase = () => names[n] || 'done';
       if (live) { if (tips?.right) R = P(tips.right); if (tips?.left && n < 3) L = P(tips.left); }
       else { const k = phase() === 'hold' ? step(0, phases.hold, ts) : n > 2 ? 1 : 0, w = 0.31 * (1 - k) + 0.05; R = { x: home.x + w, y: home.y + 0.012 * Math.sin(T * 2) }; L = { x: home.x - w, y: home.y + 0.012 * Math.sin(T * 2 + 1) }; }
@@ -43,9 +42,10 @@ export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false 
         else if (live && (both > 1.5 || lost > 4 || ts > 20)) quit += dt;
         else quit = 0;
       }
-      if (n > 2) while (n < names.length && ts >= phases[names[n]]) next();
+      if (n > 2) while (n < names.length && ts >= len()) next(talk);
+      const wait = phases.purple + extra;
       // Lock: just before it fires, the start point stops following the hand, so the shot runs in one straight line to the middle.
-      if (locked) R = locked; else if (n > 4 || (n === 4 && ts >= phases.purple - LOCK)) locked = R;
+      if (locked) R = locked; else if (n > 4 || (n === 4 && ts >= wait - LOCK)) locked = R;
       const ph = quit > 0.6 ? 'done' : phase(), i = n, m = i < 3 ? 0 : i > 3 ? 1 : clamp(ts / phases.merge), b = i === 5 ? ts : 0, a = i === 6 ? clamp(ts / phases.after) : i > 6 ? 1 : 0, fade = 1 - step(0, 0.6, quit);
       // the two spheres: on the fingertips, then one spiral into the right index
       let r = R, l = L; const near = i < 3 ? step(0.75, TOUCH, d) * step(0.2, 0.9, T - phases.red) : 1;
@@ -55,7 +55,7 @@ export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false 
       }
       const grow = (t0, len) => { const q = clamp((T - t0) / len); return q <= 0 ? 0 : 1 - Math.pow(1 - q, 3) + 0.16 * Math.sin(q * Math.PI); };
       const small = i > 3 ? 0 : (1 - 0.30 * step(0, 0.6, m)) * (1 - step(0.72, 1, m)) * fade, breathe = 1 + 0.04 * Math.sin(T * 5);
-      const born = i < 3 ? 0 : i === 3 ? 0.052 * step(0.55, 1, m) : mix(0.052, 0.112, i > 4 ? 1 : step(0, 1, ts / 0.95)), tight = i === 4 ? 1 - 0.26 * step(phases.purple - 0.5, phases.purple, ts) : 0.74;
+      const born = i < 3 ? 0 : i === 3 ? 0.052 * step(0.55, 1, m) : mix(0.052, 0.112, i > 4 ? 1 : step(0, 1, ts / 0.95)), tight = i === 4 ? 1 - 0.26 * step(wait - 0.5, wait, ts) : 0.74;
       // the beam: its head starts slowly and speeds up; the tube then widens until the camera is inside it
       front = i === 5 ? Math.pow(clamp(b / 0.62), 1.7) : i > 5 ? 1 : 0;
       const wide = i === 5 ? 0.026 + 0.030 * step(0.1, 0.6, b) + 0.80 * Math.pow(clamp((b - 0.50) / 1.15), 2.0) : 0;
@@ -63,7 +63,7 @@ export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false 
         phase: ph, end: 0, marks: {}, follow: a === 0, near: near * fade, join: i < 3 ? near * 0.55 * fade : i === 3 ? 0.55 + 0.45 * step(0, 0.5, m) : 0,
         red: { ...r, r: 0.060 * grow(0.15, 0.75) * small * breathe }, blue: { ...l, r: 0.060 * grow(phases.red, 0.75) * small * breathe },
         purple: { ...(i === 3 ? blend(r, l, 0.5) : R), r: born * (i >= 4 ? tight : 1) * (i > 5 ? 0 : 1) }, spark: i === 3 ? step(0.60, 0.94, m) * 0.75 : i === 4 ? 0.75 * (1 - step(0, 0.55, ts)) : 0,
-        lock: i === 4 ? step(phases.purple - LOCK - 0.35, phases.purple - 0.05, ts) : i === 5 ? 1 - step(0, 0.3, b) : 0,
+        lock: i === 4 ? step(wait - LOCK - 0.35, wait - 0.05, ts) : i === 5 ? 1 - step(0, 0.3, b) : 0,
         front, wide, white: i === 5 ? step(1.05, 1.62, b) : i > 5 ? 1 : 0, after: a, dark: step(0, 1.15, T) * (0.86 + 0.10 * step(0, 1, m)) * fade * (1 - step(0.05, 0.85, a)),
         shake: calm ? 0 : (i === 5 ? 0.012 * step(0, 0.9, b) * (1 - step(1.2, 1.7, b)) : 0) + 0.004 * (a > 0 ? Math.pow(1 - a, 3) : 0),
         soft: calm ? 0.45 : 1, bloom: Math.min(1, T / 0.4) * fade * (1 - step(0.5, 1, a)), awake: step(0.1, 1.3, T) * fade * (1 - step(0.45, 1, a)), eyes: step(0.3, 1.2, T) * fade * (1 - step(0.35, 0.9, b)) * (a > 0 ? step(0.2, 0.45, a) * (1 - step(0.5, 0.95, a)) : 1),
