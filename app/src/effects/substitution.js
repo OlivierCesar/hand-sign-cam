@@ -1,11 +1,12 @@
 // Substitution: a burst of white smoke, you are gone, and a log drops where you were. Another burst, and you are back.
-// A homage to the log trick in Naruto. The log, the smoke and the sound are computed in this file; nothing is taken from the show.
+// A homage to the log trick in Naruto. The log and the smoke are computed in this file. The sound mixes synthesis with CC0 recordings (app/sounds). Nothing is taken from the show.
 // `room` is the picture without you. `full` = it is a saved photo: then the whole picture switches to it, and the live camera returns at the end.
 //   puff   smoke hides you; the log hangs in the air with smoke curling round it, falls and bounces
 //   away   the log stands there, for the duration setting
 //   poof   smoke again, and the log is you
 import { program, use, quad, QUAD_VS } from '../gl.js';
 import { NOISE } from './noise.js';
+import { load, desk } from './clips.js';
 
 export const id = 'substitution';
 export const label = 'Substitution';
@@ -67,14 +68,16 @@ export function create(gl) {
   };
 }
 
-// Sound: a soft burst of air, the hollow knock of wood as the log lands and bounces, and a second burst.
+// Sound: a smoke burst, the log whirling in the air, a heavy real wooden landing with two bounces, and a second burst.
+export const preload = ctx => load(ctx, ['puff', 'smoke', 'log']);
 export function sound(ctx, out, tl) {
-  const t0 = ctx.currentTime + 0.02, bus = ctx.createGain(), nodes = [], len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; bus.gain.value = 0.6; bus.connect(out);
-  const env = (a, peak, up, down) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(peak, t0 + a + up); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + up + down); g.connect(bus); return g; };
-  const tone = (f0, f1, a, z, g) => { const o = ctx.createOscillator(); o.frequency.setValueAtTime(f0, t0 + a); o.frequency.exponentialRampToValueAtTime(f1, t0 + a + z); o.connect(g); o.start(t0 + a); o.stop(t0 + a + z + 0.1); nodes.push(o); };
-  const air = (type, f0, f1, a, z, g) => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); s.buffer = buf; s.loop = true; f.type = type; f.frequency.setValueAtTime(f0, t0 + a); f.frequency.exponentialRampToValueAtTime(f1, t0 + a + z); s.connect(f); f.connect(g); s.start(t0 + a, Math.random()); s.stop(t0 + a + z + 0.1); nodes.push(s); };
-  const burst = a => { tone(210, 70, a, 0.18, env(a, 0.7, 0.006, 0.18)); air('lowpass', 5200, 260, a, 1.2, env(a, 0.9, 0.02, 1.2)); air('highpass', 2500, 5000, a, 0.12, env(a, 0.25, 0.004, 0.12)); };
-  const knock = (a, v) => { for (const [f, k, z] of [[185, 1, 0.16], [392, 0.6, 0.10], [705, 0.35, 0.06], [1180, 0.18, 0.035]]) tone(f, f * 0.94, a, z, env(a, k * v * 0.7, 0.003, z)); air('bandpass', 1400, 500, a, 0.05, env(a, 0.45 * v, 0.002, 0.05)); };
-  burst(0); knock(tl.marks.land, 1); knock(tl.marks.land + 0.30, 0.55); knock(tl.marks.land + 0.46, 0.25); burst(tl.marks.back);
-  return { stop() { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.06); for (const n of nodes) { try { n.stop(ctx.currentTime + 0.3); } catch { /* already ended */ } } } };
+  const d = desk(ctx, out, { level: 0.8, room: 0.22, echo: 0.13 }), { land, back } = tl.marks;
+  const burst = (at, v) => { d.clip('puff', at, 0.75 * v, { rate: 0.92 }); d.clip('smoke', at + 0.02, 0.55 * v, { rate: 0.80 }); d.tone('sine', 150, 42, at, 0.45, [[0.008, 0.75 * v], [0.45, 0.0001]]); d.air('highpass', 3000, 5200, 0.5, at + 0.05, 0.9, [[0.05, 0.13 * v], [0.9, 0.0001]]); };
+  burst(0, 1);
+  for (let i = 0; i < 3; i++) d.air('bandpass', 380, 900, 1.6, 0.50 + i * 0.17, 0.17, [[0.09, 0.22], [0.17, 0.0001]], i % 2 ? 0.4 : -0.4); // it turns in the air
+  d.air('bandpass', 1300, 320, 1.2, land - 0.40, 0.40, [[0.32, 0.38], [0.40, 0.0001]]); // it falls
+  d.clip('log', land, 1.0, { rate: 0.78 }); d.clip('log', land + 0.004, 0.45, { rate: 1.25 }); d.tone('sine', 98, 40, land, 0.38, [[0.006, 0.80], [0.38, 0.0001]]);
+  d.clip('log', land + 0.30, 0.50, { rate: 0.95, pan: 0.15 }); d.tone('sine', 90, 48, land + 0.30, 0.2, [[0.006, 0.30], [0.2, 0.0001]]); d.clip('log', land + 0.46, 0.24, { rate: 1.08, pan: 0.2 });
+  burst(back, 0.9);
+  return d;
 }

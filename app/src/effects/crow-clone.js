@@ -1,11 +1,12 @@
 // Crow Clone: you turn black, burst into a flock of crows and are gone; then the crows come back and become you.
-// A homage to Itachi's crows. The crow model, its motion and the sound are made in this file; nothing is taken from the show.
+// A homage to Itachi's crows. The crow model and its motion are made in this file. The sound mixes synthesis with CC0 recordings (app/sounds). Nothing is taken from the show.
 // `room` is the picture without you. `full` = it is a saved photo: then the whole picture switches to it, and the live camera returns at the end.
 //   scatter  from your hand outwards you go black and break into crows
 //   away     only the room, for the duration setting
 //   back     the flock returns, packs together and is you
 import { program, use, quad, smooth, resolve, target, bind, mipmap, QUAD_VS } from '../gl.js';
 import { NOISE } from './noise.js';
+import { load, desk } from './clips.js';
 
 export const id = 'crow-clone';
 export const label = 'Crow Clone';
@@ -84,19 +85,22 @@ export function create(gl) {
   };
 }
 
-// Sound: many heavy wings, a rush of air, and hoarse caws (a rough buzz through two throat resonances).
+// Sound: a deep hit as you break up, a storm of real wingbeats and caws that spreads out and fades, one far caw while you are gone, and the flock closing in again.
+const CAWS = [0.10, 0.62, 1.13, 1.68, 2.28, 2.87, 3.50, 4.14]; // where each caw starts in caws.ogg
+export const preload = ctx => load(ctx, ['caws', 'wings', 'takeoff']);
 export function sound(ctx, out, tl) {
-  const t0 = ctx.currentTime + 0.02, bus = ctx.createGain(), nodes = [], len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; bus.gain.value = 0.8; bus.connect(out);
-  const side = p => { const n = ctx.createStereoPanner(); n.pan.value = p; n.connect(bus); return n; };
-  const hiss = (type, f, q, a, z, to) => { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = buf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b); b.connect(g); g.connect(to); s.start(t0 + a, Math.random()); s.stop(t0 + z + 0.1); nodes.push(s); return { g, b }; };
-  const wings = (a, z, rise) => {
-    for (let i = 0; i < 18; i++) { const from = a + Math.random() * (z - a) * 0.5, to = Math.min(z, from + 0.8 + Math.random() * 0.9), rate = 4.5 + Math.random() * 2.5, { g } = hiss('bandpass', 260 + Math.random() * 900, 1.1, from, to, side(Math.random() * 1.6 - 0.8));
-      for (let t = from; t < to; t += 1 / rate) { const k = (t - from) / (to - from), v = 0.8 * (rise ? k : 1 - k) + 0.02; g.gain.setValueAtTime(0.0001, t0 + t); g.gain.linearRampToValueAtTime(v, t0 + t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + t + 0.13); } }
-    const { g, b } = hiss('lowpass', 500, 0.5, a, z, bus); g.gain.setValueAtTime(0.0001, t0 + a); g.gain.exponentialRampToValueAtTime(0.5, t0 + a + (z - a) * (rise ? 0.7 : 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t0 + z); b.frequency.setValueAtTime(rise ? 1600 : 400, t0 + a); b.frequency.exponentialRampToValueAtTime(rise ? 400 : 1600, t0 + z);
-  };
-  const caw = (at, loud) => { const L = 0.24 + Math.random() * 0.12, f = 470 + Math.random() * 160, o = ctx.createOscillator(), r = ctx.createOscillator(), rg = ctx.createGain(), g = ctx.createGain(), p = side(Math.random() * 1.4 - 0.7); o.type = 'sawtooth'; r.type = 'square'; r.frequency.value = 62 + Math.random() * 25; rg.gain.value = 150; r.connect(rg); rg.connect(o.frequency);
-    o.frequency.setValueAtTime(f * 0.85, t0 + at); o.frequency.linearRampToValueAtTime(f, t0 + at + 0.06); o.frequency.linearRampToValueAtTime(f * 0.7, t0 + at + L); g.gain.setValueAtTime(0.0001, t0 + at); g.gain.exponentialRampToValueAtTime(loud, t0 + at + 0.03); g.gain.setValueAtTime(loud, t0 + at + L * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + L);
-    for (const [c, q] of [[1250, 3], [2100, 4]]) { const b = ctx.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = c; b.Q.value = q; o.connect(b); b.connect(g); } g.connect(p); for (const n of [o, r]) { n.start(t0 + at); n.stop(t0 + at + L + 0.05); nodes.push(n); } };
-  wings(0.15, tl.marks.away, false); wings(tl.marks.back, tl.end - 0.7, true); for (const [t, v] of [[0.35, 0.5], [0.72, 0.55], [0.95, 0.35], [1.5, 0.3], [2.0, 0.16], [2.4, 0.09]]) caw(t, v); for (const [t, v] of [[0.3, 0.1], [0.8, 0.22], [1.3, 0.4], [1.65, 0.45]]) caw(tl.marks.back + t, v);
-  return { stop() { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.06); for (const n of nodes) { try { n.stop(ctx.currentTime + 0.3); } catch { /* already ended */ } } } };
+  const d = desk(ctx, out, { level: 1.05, room: 0.30, echo: 0.19 }), R = Math.random, side = () => R() * 1.7 - 0.85, back = tl.marks.back, gone = tl.marks.away, S = tl.end - back;
+  const caw = (at, vol, o = {}) => d.clip('caws', at, vol, { from: CAWS[Math.floor(R() * 8)], len: 0.36, rate: 0.72 + R() * 0.38, pan: side(), ...o });
+  // breaking up
+  d.air('bandpass', 240, 1500, 0.8, 0, 0.5, [[0.38, 0.40], [0.5, 0.0001]]); d.tone('sine', 105, 34, 0.36, 1.0, [[0.012, 0.50], [1.0, 0.0001]]); d.tone('triangle', 62, 40, 0, 0.45, [[0.36, 0.30], [0.45, 0.0001]]);
+  for (let i = 0; i < 20; i++) { const k = i / 20, p = side(); d.clip(i % 3 ? 'wings' : 'takeoff', 0.30 + 1.75 * k + R() * 0.12, 0.62 * (1 - 0.75 * k), { rate: 0.62 + R() * 0.5, pan: p * 0.4, to: p * 1.3, tone: 7500 - 5200 * k, fade: 0.3 }); }
+  for (const [t, v] of [[0.40, 0.55], [0.56, 0.35], [0.74, 0.50], [0.92, 0.30], [1.08, 0.38], [1.32, 0.26], [1.60, 0.20], [1.95, 0.12], [2.35, 0.07]]) caw(t, v, { tone: t > 1.2 ? 2600 : undefined });
+  d.clip('wings', 0.95, 0.9, { rate: 0.45, pan: -0.9, to: 0.9, tone: 1800 }); // the big one that passes the camera
+  d.air('lowpass', 1500, 240, 0.5, 0.35, gone - 0.45, [[0.15, 0.32], [gone - 0.5, 0.0001]]);
+  if (back - gone > 2.5) caw(gone + (back - gone) * 0.5, 0.07, { tone: 1500, rate: 0.8 });
+  // coming back
+  for (let i = 0; i < 18; i++) { const k = i / 18, p = side(); d.clip(i % 3 ? 'wings' : 'takeoff', back + 0.05 + 1.75 * k + R() * 0.12, 0.10 + 0.52 * k, { rate: 0.65 + R() * 0.5, pan: p * 1.3, to: p * 0.2, tone: 1800 + 5200 * k, len: 1.1, fade: 0.3 }); }
+  for (const [t, v] of [[0.25, 0.10], [0.75, 0.18], [1.15, 0.28], [1.45, 0.40], [1.75, 0.48]]) caw(back + t, v);
+  d.air('bandpass', 220, 1700, 0.7, back + 0.4, 2.0, [[1.9, 0.42], [2.0, 0.0001]]); d.tone('sine', 88, 36, back + 2.38, 0.8, [[0.012, 0.42], [Math.min(0.8, S - 2.4), 0.0001]]);
+  return d;
 }

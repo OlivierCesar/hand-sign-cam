@@ -15,7 +15,7 @@ Hand photos with the effects added. With a face in view, the hair and eyes chang
 
 All signs work at the same time; you do not need to switch. During Infinite Void and Hollow Purple your hair turns white and floats a little, and your eyes glow blue.
 
-> **Unofficial fan project.** Infinite Void and Hollow Purple are a homage to Satoru Gojo's techniques in *Jujutsu Kaisen* by Gege Akutami. Crow Clone and Substitution are a homage to techniques in *Naruto* by Masashi Kishimoto. This project is not affiliated with, or endorsed by, the authors, Shueisha, MAPPA or Pierrot. All code, visuals and sounds here were made from scratch: no frames, art or audio from the shows. The characters and the techniques' names belong to their owners.
+> **Unofficial fan project.** Infinite Void and Hollow Purple are a homage to Satoru Gojo's techniques in *Jujutsu Kaisen* by Gege Akutami. Crow Clone and Substitution are a homage to techniques in *Naruto* by Masashi Kishimoto. This project is not affiliated with, or endorsed by, the authors, Shueisha, MAPPA or Pierrot. All code and visuals here were made from scratch, and the sounds are synthesised or CC0 recordings (see [CREDITS.md](CREDITS.md)): no frames, art or audio from the shows. The characters and the techniques' names belong to their owners.
 
 > **Light warning.** Effects contain a bright pulse and fast moving light. Turn on **Reduced flash** if you, or anyone in your call, is sensitive to light.
 
