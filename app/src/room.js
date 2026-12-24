@@ -19,7 +19,10 @@ export class RoomVideo {
   at(t) {
     if (!this.ready) return null; const v = this.el, end = v.duration - 0.05;
     if (t < end && !v.seeking) { if (Math.abs(v.currentTime - t) > 0.4) v.currentTime = t; if (v.paused) v.play().catch(() => {}); }
-    return v.readyState >= 2 ? { src: v, w: v.videoWidth, h: v.videoHeight } : null;
+    return this.still();
+  }
+  still() {
+    const v = this.el; return this.ready && v.readyState >= 2 ? { src: v, w: v.videoWidth, h: v.videoHeight } : null;
   }
   // Back to the first frame, so the next start shows it at once.
   rewind() { this.el.pause(); if (this.ready) this.el.currentTime = 0; }

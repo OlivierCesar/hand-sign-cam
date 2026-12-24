@@ -5,7 +5,7 @@ import { readFace } from './awaken.js';
 
 // Quality steps: scale = resolution of the background world, segEvery = person mask every N frames.
 const LEVELS = [{ scale: 0.4, detail: false, segEvery: 3 }, { scale: 0.6, detail: false, segEvery: 2 }, { scale: 0.8, detail: true, segEvery: 2 }, { scale: 1, detail: true, segEvery: 1 }];
-export const DEFAULTS = { mirror: true, intensity: 1, hold: 8, calm: false, auto: true, quality: 'auto', sign: true };
+export const DEFAULTS = { mirror: true, intensity: 1, hold: 8, calm: false, auto: true, quality: 'auto', sign: true, reel: true };
 
 export class Engine {
   constructor(canvas, { w = 1280, h = 720, effect, effects = [], tracker, settings = {} }) {
@@ -36,7 +36,7 @@ export class Engine {
     if (this.playing) return false;
     if (at) this.hand = { x: at.x, y: at.y };
     // A room video with a hit in it: first you just sit there, and the effect starts so that it shows at the hit.
-    const cue = this.cue = slot.effect.needsRoom && this.film?.cue || null; this.lead = cue ? Math.max(0, cue.hit - (slot.effect.strike || 0)) : 0; if (cue) this.hand = this.c.toOutput(cue, this.settings.mirror);
+    this.reel = this.settings.reel; const cue = this.cue = this.reel && slot.effect.needsRoom && this.film?.cue || null; this.lead = cue ? Math.max(0, cue.hit - (slot.effect.strike || 0)) : 0; if (cue) this.hand = this.c.toOutput(cue, this.settings.mirror);
     this.live = slot; slot.fx.trigger({ ...this.hand, aspect: this.c.w / this.c.h, seed: (now | 0) || 1 }); this.t0 = now; this.c.resetMask(); this.phase = ''; this.face = null;
     // An effect with a `drive` is led by the hands instead of a fixed clock. Without live hands (Play button) it plays its own script.
     if (at) this.tips = null; this.run = slot.effect.drive ? slot.effect.drive({ at: this.hand, aspect: this.c.w / this.c.h, live: !!this.tips }) : null;
@@ -87,8 +87,10 @@ export class Engine {
     if (!F.v) F.v = v; else { const move = Math.hypot(v[17] - F.v[17], v[18] - F.v[18]) / v[19], k = Math.min(1, 0.45 + move * 8); F.v = F.v.map((x, i) => x + (v[i] - x) * k); }
   }
   // Call this when nobody is in view: the picture becomes the photo of the empty room.
-  // A new photo takes the place of the room video (film: { at(seconds) -> { src, w, h } or null, rewind() }).
-  saveRoom() { if (this.playing || !this.last) return false; this.c.save(); this.film = null; return true; }
+  // A new photo switches the room video off (film: { at(seconds) and still() -> { src, w, h } or null, rewind() }).
+  saveRoom() { if (this.playing || !this.last) return false; this.c.save(); this.settings.reel = false; return true; }
+  // The room while you are gone. Video switched off: your photo, else the video's first picture.
+  room(t) { return (this.reel ? this.film?.at(t) : this.c.saved ? null : this.film?.still()) || null; }
   // While an effect that stays on the hand plays: follow the hand nearest to where it was.
   follow(src, now, w, h) {
     let near = null, far = 0.3; for (const hand of this.tracker.detectHands(src, now, w, h)) { const p = this.c.toOutput(this.live.sign.anchor(hand), this.settings.mirror), d = Math.hypot(p.x - this.hand.x, p.y - this.hand.y); if (d < far) { far = d; near = p; } }
@@ -114,7 +116,7 @@ export class Engine {
         if (tl.follow && this.tracker && s.sign && this.n % 2 === 0 && now !== this.t0) { if (this.tips) this.assign(this.tracker.detectHands(src, now, sw, sh), now); else if (!this.run) this.follow(src, now, sw, sh); }
         if (tl.awake > 0 && this.tracker && (this.n % 2 || !this.face)) this.look2(src, now);
         if (this.face) this.face.sure += (this.face.goal - this.face.sure) * (1 - Math.exp(-dt * 6));
-        if (this.live.effect.needsRoom) c.setFilm(this.film?.at(t) || null, s.mirror);
+        if (this.live.effect.needsRoom) c.setFilm(this.room(t), s.mirror);
         e = clock();
         c.effect(this.live.fx, { tl, t, time, hand: this.hand, quality: q, intensity: s.intensity, face: this.face?.v ? this.face : null });
       }

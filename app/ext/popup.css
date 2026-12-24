@@ -5,3 +5,4 @@ button{font:inherit;border:0;cursor:pointer;border-radius:9px;padding:9px;transi
 #fire{background:var(--ink);color:var(--night);font-weight:600}.two{display:grid;grid-template-columns:1fr 1fr;margin-top:-4px}.two button{background:none;color:var(--soft);padding:2px}
 #effects{grid-template-columns:1fr 1fr}#effects label{grid-template-columns:24px 1fr;column-gap:8px;padding:6px 8px}#effects svg{width:24px;height:24px}
 @media(hover:hover){#fire:hover{background:#fff}.two button:hover{color:var(--ink)}}
+[hidden]{display:none!important}

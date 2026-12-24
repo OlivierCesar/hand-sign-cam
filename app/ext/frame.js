@@ -13,7 +13,7 @@ function listen() {
 addEventListener('message', async e => {
   const port = e.ports[0]; if (e.data !== 'port' || !port) return;
   tell('loading'); const s = await chrome.storage.local.get(), canvas = new OffscreenCanvas(1280, 720); let eng; snd.on = s.sound !== false; mic = !!s.mic; wake();
-  try { tracker ||= Tracker.create(); eng = new Engine(canvas, { effect: pick(s), effects, tracker: await tracker, settings: { ...s.settings, mirror: false } }); } catch (err) { console.error(err); return; }
+  try { tracker ||= Tracker.create(); eng = new Engine(canvas, { effect: pick(s), effects, tracker: await tracker, settings: { ...s.settings, mirror: false, reel: s.reel !== false } }); } catch (err) { console.error(err); return; }
   // A meeting can open the camera twice (preview and call). Only one of them may make sound at a time.
   const mine = () => owner?.eng === eng, taken = () => owner && !mine() && owner.eng.playing && performance.now() - owner.eng.last < 1000;
   eng.on('start', x => { if (taken()) return; owner = { eng, port }; snd.start(x); }); eng.on('phase', p => { if (mine()) snd.phase(p, eng); }); eng.talk = () => mine() && snd.on && snd.running ? voice.talk() : 0;
@@ -29,6 +29,6 @@ addEventListener('message', async e => {
 });
 chrome.storage.onChanged.addListener(ch => {
   if (ch.sound) { snd.on = ch.sound.newValue; if (!snd.on) snd.stop(); } if (ch.mic) mic = ch.mic.newValue; wake();
-  if (ch.room && engines.size) setTimeout(() => { let ok = false; for (const e of engines) if (performance.now() - e.last < 1000) ok = e.saveRoom() || ok; chrome.storage.local.set({ roomSaved: { ok, at: Date.now() } }); }, 5000);
-  for (const e of engines) { if (ch.settings) Object.assign(e.settings, ch.settings.newValue, { mirror: false }); if (ch.effect) e.setEffect(pick({ effect: ch.effect.newValue })); if (ch.fire) e.trigger({ x: 0.5, y: 0.45 }); }
+  if (ch.room && engines.size) setTimeout(() => { let ok = false; for (const e of engines) if (performance.now() - e.last < 1000) ok = e.saveRoom() || ok; if (ok) chrome.storage.local.set({ reel: false }); chrome.storage.local.set({ roomSaved: { ok, at: Date.now() } }); }, 5000);
+  for (const e of engines) { if (ch.settings) Object.assign(e.settings, ch.settings.newValue, { mirror: false }); if (ch.reel) e.settings.reel = ch.reel.newValue; if (ch.effect) e.setEffect(pick({ effect: ch.effect.newValue })); if (ch.fire) e.trigger({ x: 0.5, y: 0.45 }); }
 });
