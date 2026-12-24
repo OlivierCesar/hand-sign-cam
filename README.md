@@ -10,7 +10,6 @@ Hand photos with the effects added. With a face in view, the hair and eyes chang
 |---|---|---|
 | **Infinite Void** (default) | Index and middle finger crossed, the others folded | Lines of light rush out of your fingers, the picture goes white, and a black hole with a pale rainbow ring opens in deep space. White paint tears across it and brings the room back |
 | **Hollow Purple** | One index finger up, other fingers folded, then the same with your other hand | A sphere lights up on each finger as it goes up: red on the right, blue on the left. Touch your fingers together and they merge into purple. It stays on your right index, then leaves as a beam that takes over the picture |
-| **Gilded Hollow** | Pick it in the panel, then cross your fingers | An original effect: gold cracks race out from your fingertips, the room falls away like broken porcelain, and you stand inside a vast bowl mended with molten gold |
 
 Both signs work at the same time; you do not need to switch. During Infinite Void and Hollow Purple your hair turns white and floats a little, and your eyes glow blue.
 
@@ -94,7 +93,7 @@ The thresholds were tuned on the sign-language photos, so only the Flickr row is
 ## Add a sign or an effect
 
 - A sign is a file in `app/src/signs`: `id`, `label`, `score(hand)` from 0 to 1, `anchor(hand)`.
-- An effect is a module in `app/src/effects`: names, a `timeline`, a WebGL2 `render`, optional `sound`, and optional `drive` when the hands lead it (see `hollow-purple.js`). Copy `gilded` and add yours to `index.js`. The first in the list is the default.
+- An effect is a module in `app/src/effects`: names, a `timeline`, a WebGL2 `render`, optional `sound`, and optional `drive` when the hands lead it (see `hollow-purple.js`). Copy `infinite-void.js` and add yours to `index.js`. The first in the list is the default.
 - Preview without a webcam: `node dev/shots.mjs test/assets/hand.jpg out/hand infinite-void 0.52,0.12 0.4,0.8,1.15,5`
 
 Tests: `npm install`, then `npm test`.

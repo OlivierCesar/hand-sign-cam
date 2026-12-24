@@ -92,7 +92,7 @@ export class Engine {
     if (this.playing) {
       const t = (now - this.t0) / 1000, dt = Math.min(0.4, (now - (this.prev || now)) / 1000); if (this.tips) this.glide(dt, now);
       tl = this.run ? this.run.step(now === this.t0 ? 0 : dt, this.tips, { ...s, talk: this.talk?.() || 0 }) : this.live.effect.timeline(t, s);
-      if (tl.phase === 'done') { this.finished = this.phase === 'after'; this.stop(); this.finished = false; tl = null; for (const x of this.slots) x.hold.update(0, now); }
+      if (tl.phase === 'done') { this.stop(); tl = null; for (const x of this.slots) x.hold.update(0, now); }
       else {
         if (tl.phase !== this.phase) this.emit('phase', this.phase = tl.phase);
         if (this.tracker && (c.fresh || this.n % q.segEvery === 0)) { const m = this.tracker.segment(src, now); if (m) c.setMask(m, s.mirror); }

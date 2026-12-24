@@ -8,7 +8,7 @@ const cdp = await b.browser().newBrowserCDPSession(), { id } = await cdp.send('E
 const pop = await ctx.newPage(); await pop.goto(`chrome-extension://${id}/ext/popup.html`); await pop.waitForFunction(() => document.getElementById('state').textContent);
 const go = async () => { const p = await ctx.newPage(), errs = watch(p); await p.goto(url); const r = await p.evaluate(async () => { const s = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }); window.S = s; v.srcObject = s; await v.play(); const t = s.getVideoTracks()[0]; return { kind: t.constructor.name, label: t.label, w: t.getSettings().width }; }); return { p, r, errs }; };
 const off = await go(); console.log('off:', off.r); assert.equal(off.r.kind, 'MediaStreamTrack'); await off.p.close();
-await pop.evaluate(() => chrome.storage.local.set({ on: true, effect: 'gilded-hollow', settings: { hold: 3 } }));
+await pop.evaluate(() => chrome.storage.local.set({ on: true, effect: 'infinite-void', settings: { hold: 3 } }));
 const { p, r, errs } = await go(); console.log('on:', r); assert.notEqual(r.kind, 'MediaStreamTrack');
 const frame = () => p.frames().find(f => f.url().startsWith('chrome-extension://')); for (let i = 0; i < 100 && !frame(); i++) await p.waitForTimeout(100);
 p.on('console', m => /warn|error/.test(m.type()) && console.log('page says', m.text().slice(0, 300)));

@@ -1,0 +1,27 @@
+/* The look shared by the app and the extension menu. */
+:root{--night:#0b0b12;--raise:#14131f;--line:#262536;--ink:#ecebf5;--soft:#a9a6c2;--violet:#8f7bff;--pale:#b3a5ff;--ease:cubic-bezier(.2,.8,.2,1);color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+/* The sky shows the state: dark when off, a slow sweep while loading, lit when ready, bright while an effect plays. */
+.sky{height:84px;border-radius:12px;background:#100f1a;overflow:hidden}.sky svg{width:100%;height:100%;display:block;overflow:visible}
+.sky path{fill:none;stroke-linecap:round;stroke-width:4}.sky g{opacity:.16;transition:opacity .4s var(--ease)}
+.far path{stroke:#4a3f93}.mid path{stroke:#7462e6}.near path{stroke:#c6bcff}
+[data-state=wait] .sky g{opacity:.38}[data-state=ready] .far{opacity:.75!important}[data-state=ready] .mid{opacity:.85!important}[data-state=ready] .near,[data-state=playing] .sky g{opacity:1!important}[data-state=playing] .sky{background:#1d1836}
+@media(prefers-reduced-motion:no-preference){
+  [data-state=loading] .sky g{animation:sweep 1.5s ease-in-out infinite alternate}[data-state=loading] .mid{animation-delay:-.5s!important}[data-state=loading] .near{animation-delay:-1s!important}
+  [data-state=ready] .near,[data-state=playing] .near{animation:drift 7s ease-in-out infinite alternate}[data-state=ready] .mid,[data-state=playing] .mid{animation:drift 11s ease-in-out infinite alternate-reverse}
+}
+@keyframes sweep{from{opacity:.16}to{opacity:.8}}@keyframes drift{from{transform:translateX(-10px)}to{transform:translateX(10px)}}
+#line{display:flex;align-items:center;gap:8px;min-height:18px;margin-top:-4px}#line i{width:7px;height:7px;border-radius:50%;background:#55526e;flex:none}[data-state=ready] #line i,[data-state=playing] #line i{background:var(--pale)}
+#state{flex:1}#fps{color:var(--soft);font-variant-numeric:tabular-nums}
+fieldset{border:0;padding:0;min-width:0}legend{padding:0 0 4px;color:var(--soft)}
+#effects{display:grid;gap:5px}#effects label{display:grid;grid-template-columns:28px 1fr;column-gap:10px;align-items:center;padding:6px 10px;border-radius:9px;background:var(--raise);border:1px solid var(--line);cursor:pointer;transition:background-color .15s,border-color .15s}
+#effects input{position:absolute;opacity:0}#effects b{font-weight:600;display:block}small{display:block;color:var(--soft);font-size:12px;line-height:16px}
+#effects svg{width:28px;height:28px;fill:none;stroke:var(--soft);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#effects label:has(:checked){background:#1b1735;border-color:var(--violet)}#effects label:has(:checked) svg{stroke:var(--pale)}#effects label:has(:focus-visible){outline:2px solid var(--pale);outline-offset:2px}
+.rows{display:grid;gap:8px}.rows label{display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer}
+input[role=switch]{appearance:none;width:36px;height:20px;border-radius:10px;background:#3a3753;position:relative;cursor:pointer;flex:none;transition:background-color .16s}
+input[role=switch]::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--ink);transition:transform .16s var(--ease)}
+input[role=switch]:checked{background:var(--violet)}input[role=switch]:checked::after{transform:translateX(16px);background:var(--night)}
+:focus-visible{outline:2px solid var(--pale);outline-offset:2px}
+@media(hover:hover){#effects label:hover{background:#1b1a29}#effects label:has(:checked):hover{background:#1b1735}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

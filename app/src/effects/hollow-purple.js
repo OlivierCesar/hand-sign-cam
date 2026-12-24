@@ -201,7 +201,7 @@ export function sound(ctx, out) {
     purple() { ease(hum, 0.22, 0.4, 0.8); ease(low, 0.65, 0.4, 0.5); const l = phases.purple; tone('sine', 160, 42, 1.1, env([[0.02, 0.6], [1.1, 0.0001]])); tone('sine', 46, 62, l, env([[0.5, 0.30], [l, 0.42], [l + 0.1, 0.0001]])); air(200, 1900, l, 1.2, env([[l * 0.5, 0.02], [l - 0.05, 0.22], [l, 0.0001]])); },
     beam() { ease(hum, 0, 0.2); ease(low, 0, 0.5); crack(); clip('launch', 1.0, { rate: 0.62 }); clip('launch', 0.7, { rate: 1.15 }); clip('boom', 1.1, { rate: 0.8 }); const b = clip('beam', 0.0001, { rate: 0.75 }), l = 1.5; ease(b, 1.0, 0.35, 1.15); if (b) { b.g.gain.setTargetAtTime(0.0001, now() + l, 0.5); }
       tone('sine', 60, 34, l + 0.8, env([[0.05, 0.7], [l, 0.8], [l + 0.8, 0.0001]])); tone('sawtooth', 110, 55, l, env([[0.05, 0.10], [l, 0.0001]])); air(500, 3200, l, 0.6, env([[0.06, 0.35], [l * 0.75, 0.75], [l + 0.4, 0.0001]])); clip('crash', 0.9, { rate: 0.6, wait: 0.4 }); },
-    after() { clip('crash', 0.35, { rate: 0.42 }); air(1400, 110, 2, 0.5, env([[0.05, 0.35], [2, 0.0001]])); },
+    after() { clip('crash', 0.35, { rate: 0.42 }); air(1400, 110, 1.3, 0.5, env([[0.05, 0.35], [1.3, 0.0001]])); },
   };
   return { phase(p) { on[p]?.(); }, stop() { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.08); for (const n of nodes) { try { n.stop(ctx.currentTime + 0.5); } catch { /* already ended */ } } } };
 }

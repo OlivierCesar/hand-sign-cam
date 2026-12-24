@@ -1,4 +1,4 @@
-import { Tracker } from './tracker.js'; import { Engine, DEFAULTS } from './engine.js'; import { effects } from './effects/index.js'; import { Sound } from './sound.js'; import * as voice from './voice.js';
+import { Tracker } from './tracker.js'; import { Engine, DEFAULTS } from './engine.js'; import { effects } from './effects/index.js'; import { tiles } from './tiles.js'; import { Sound } from './sound.js'; import * as voice from './voice.js';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), KEY = 'hand-sign-cam';
 const saved = JSON.parse(localStorage.getItem(KEY) || '{}'), calmDefault = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = { ...DEFAULTS, calm: calmDefault, sound: true, effect: effects[0].id, camera: '', ...saved }, save = () => localStorage.setItem(KEY, JSON.stringify(S));
@@ -10,7 +10,7 @@ let eng, stream; const current = () => effects.find(e => e.id === S.effect) || e
 
 const clean = on => document.body.classList.toggle('clean', on);
 const status = t => { $('status').textContent = t; };
-function describe() { $('about').textContent = current().about || ''; if (eng) $('signName').replaceChildren(...eng.slots.map(x => { const d = document.createElement('div'); d.textContent = `${x.sign.label}: ${x.effect.label}`; return d; })); }
+function describe() { $('about').textContent = current().about || ''; }
 const snd = new Sound(effects, { on: S.sound, onError: status });
 const SLOTS = [['infinite-void', 'clipVoid'], ['hollow-purple', 'clip']]; // one voice clip per effect: effect, field
 async function showClip([id, el]) { const f = await voice.clip(id).catch(() => null); $(el + 'Name').textContent = f ? f.name : await voice.mine(id) ? 'Your voice folder' : 'None'; $(el + 'Off').hidden = !f; }
@@ -27,15 +27,15 @@ let last = 0, shown = 0, count = 0, since = 0;
 function draw() {
   if (!eng || video.readyState < 2) return; const now = Math.max(last + 1, performance.now()); last = now;
   eng.frame(video, video.videoWidth, video.videoHeight, now); count++;
-  if (now - shown > 120) { shown = now; $('meter').firstChild.style.transform = `scaleX(${eng.playing ? 1 : eng.progress})`; if (!eng.playing) status(!S.sign ? 'Hand sign is off' : eng.handsSeen ? 'Hand seen. Make a sign and hold it.' : 'Show your hand'); }
-  if (now - since > 1000) { $('perf').textContent = `${Math.round(count * 1000 / (now - since))} frames per second`; count = 0; since = now; }
+  if (now - shown > 120) { shown = now; document.body.dataset.state = eng.playing ? 'playing' : 'ready'; $('meter').firstChild.style.transform = `scaleX(${eng.playing ? 1 : eng.progress})`; if (!eng.playing) status(!S.sign ? 'Hand sign is off' : eng.handsSeen ? 'Hand seen. Make a sign and hold it.' : 'Show your hand'); }
+  if (now - since > 1000) { $('perf').textContent = `${Math.round(count * 1000 / (now - since))} fps`; count = 0; since = now; }
 }
 const loop = () => { draw(); video.requestVideoFrameCallback(loop); };
 // Browsers pause drawing in covered windows; a small worker clock keeps the output alive.
 const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)']))); ticker.onmessage = () => { if (performance.now() - last > 90) draw(); };
 
 async function start() {
-  $('start').disabled = true; $('start').textContent = 'Starting'; $('err').textContent = '';
+  document.body.dataset.state = 'loading'; $('start').disabled = true; $('start').textContent = 'Starting'; $('err').textContent = '';
   if (S.sound) snd.ready();
   try {
     if (!navigator.mediaDevices) throw new Error('Open this page at http://localhost, not as a file.');
@@ -45,16 +45,16 @@ async function start() {
     describe(); $('intro').hidden = true; $('panel').hidden = false; if (q.get('clean') === '1') clean(true); loop();
   } catch (e) {
     const known = { NotAllowedError: 'The camera is blocked. Allow it from the icon in the address bar, then try again.', NotFoundError: 'No camera found. Plug one in, then try again.', NotReadableError: 'Another app is using the camera. Close it, then try again.' };
-    $('err').textContent = known[e.name] || e.message; $('start').disabled = false; $('start').textContent = 'Try again'; console.error(e);
+    document.body.dataset.state = 'off'; $('err').textContent = known[e.name] || e.message; $('start').disabled = false; $('start').textContent = 'Try again'; console.error(e);
   }
 }
-for (const e of effects) $('effect').add(new Option(e.label, e.id));
-const show = () => { for (const k of ['effect', 'quality', 'intensity', 'hold']) $(k).value = S[k]; for (const k of ['sign', 'mirror', 'calm', 'sound']) $(k).checked = S[k]; $('calm0').checked = S.calm; $('intensityOut').textContent = Math.round(S.intensity * 100) + '%'; $('holdOut').textContent = S.hold + ' s'; describe(); };
+S.effect = current().id; // a saved effect may not exist any more
+tiles($('effects'), S.effect, id => { S.effect = id; snd.stop(); eng?.setEffect(current()); save(); show(); });
+const show = () => { for (const k of ['quality', 'intensity', 'hold']) $(k).value = S[k]; for (const k of ['sign', 'mirror', 'calm', 'sound']) $(k).checked = S[k]; $('calm0').checked = S.calm; $('intensityOut').textContent = Math.round(S.intensity * 100) + '%'; $('holdOut').textContent = S.hold + ' s'; describe(); };
 for (const k of ['sign', 'mirror', 'calm', 'sound']) $(k).onchange = () => { S[k] = $(k).checked; if (k === 'sound') { snd.on = S.sound; if (S.sound) snd.ready(); else snd.stop(); } save(); show(); };
 $('calm0').onchange = () => { S.calm = $('calm0').checked; save(); show(); };
 for (const k of ['intensity', 'hold']) $(k).oninput = () => { S[k] = +$(k).value; save(); show(); };
 $('quality').onchange = () => { S.quality = $('quality').value; save(); };
-$('effect').onchange = () => { S.effect = $('effect').value; snd.stop(); eng.setEffect(current()); save(); show(); };
 $('camera').onchange = async () => { S.camera = $('camera').value; save(); try { await openCamera(); } catch (e) { status('That camera did not open. Pick another.'); } };
 const fire = () => eng?.trigger(eng.handsSeen ? null : { x: 0.5, y: 0.45 });
 for (const slot of SLOTS) {

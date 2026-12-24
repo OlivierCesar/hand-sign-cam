@@ -8,11 +8,11 @@ const web = http.createServer((q, r) => r.writeHead(200, { 'Content-Type': 'text
 const b = await chromium.launchPersistentContext(tmp('hsc-p-'), { channel: 'chrome', args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--use-file-for-fake-video-capture=${cam}`, `--use-file-for-fake-audio-capture=${wav}`, '--enable-unsafe-extension-debugging'], ignoreDefaultArgs: ['--disable-extensions'] });
 const cdp = await b.browser().newBrowserCDPSession(), { id } = await cdp.send('Extensions.loadUnpacked', { path: dir }), pop = await b.newPage(); await pop.goto(`chrome-extension://${id}/ext/popup.html`); await pop.waitForFunction(() => document.getElementById('state').textContent);
 async function run(mic) {
-  await pop.evaluate(mic => chrome.storage.local.set({ on: true, mic, effect: 'gilded-hollow', settings: { hold: 3 } }), mic); const p = await b.newPage(), errs = watch(p); await p.goto(url); await p.click('button');
+  await pop.evaluate(mic => chrome.storage.local.set({ on: true, mic, effect: 'infinite-void', settings: { hold: 3, sign: false } }), mic); const p = await b.newPage(), errs = watch(p); await p.goto(url); await p.click('button');
   const kind = await p.evaluate(async () => {
     const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, a = await navigator.mediaDevices.getUserMedia({ audio }), s = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } }); v.srcObject = s; window.A = a.getAudioTracks()[0];
     const c = new AudioContext(), an = c.createAnalyser(); an.fftSize = 8192; an.smoothingTimeConstant = 0; c.createMediaStreamSource(a).connect(an); const f = new Float32Array(4096), bin = Math.round(440 / (c.sampleRate / 8192));
-    window.hear = () => { an.getFloatFrequencyData(f); let low = -200; for (let i = 5; i < 40; i++) low = Math.max(low, f[i]); return { tone: Math.max(f[bin - 1], f[bin], f[bin + 1]), low }; }; return A.getSettings().deviceId ? 'has settings' : 'no settings'; });
+    window.hear = () => { an.getFloatFrequencyData(f); let low = -200; for (let i = 5; i < 40; i++) low = Math.max(low, f[i]); return { tone: Math.max(f[bin - 1], f[bin], f[bin + 1]), low }; }; return { settings: !!A.getSettings().deviceId, touched: Object.hasOwn(A, 'stop') }; });
   let fr; for (let i = 0; i < 300; i++) { fr = p.frames().find(f => f.url().startsWith('chrome-extension://')); if (fr && await fr.evaluate(() => document.title) === 'ready') break; await p.waitForTimeout(100); }
   await p.waitForTimeout(1200); const before = await p.evaluate(() => hear()); await pop.evaluate(() => chrome.storage.local.set({ fire: Date.now() })); let loud = -200; for (let i = 0; i < 25; i++) { await p.waitForTimeout(100); loud = Math.max(loud, (await p.evaluate(() => hear())).low); }
   const audio = await fr.evaluate(() => snd.ctx?.state); await p.evaluate(() => { A.enabled = false; }); await p.waitForTimeout(500); const muted = await p.evaluate(() => hear()), ended = await p.evaluate(() => { A.stop(); return A.readyState; });
@@ -20,4 +20,5 @@ async function run(mic) {
 }
 const no = await run(false), yes = await run(true); await b.close(); web.close(); fs.rmSync(dir, { recursive: true, force: true });
 for (const r of [no, yes]) { assert.equal(r.engineAudio, 'running'); assert.ok(r.voiceTone > -60, 'your voice gets through'); assert.ok(r.mutedTone < -90 && r.mutedEffect < -90, 'mute is silent'); assert.equal(r.ended, 'ended'); assert.equal(r.errs.length, 0); }
-assert.ok(no.effectDuring - no.effectBefore < 6, 'off: the call hears nothing new'); assert.ok(yes.effectDuring - yes.effectBefore > 25, 'on: the call hears the effect'); console.log('ok');
+assert.equal(no.kind.touched, false, 'off: the page gets the real, untouched microphone'); assert.equal(yes.kind.touched, true); assert.ok(no.effectDuring < -60 && yes.effectDuring - no.effectDuring > 25, 'off: the call hears nothing'); // the test tone itself can click a little when the PC is busy
+ assert.ok(yes.effectDuring - yes.effectBefore > 25, 'on: the call hears the effect'); console.log('ok');

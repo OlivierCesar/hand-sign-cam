@@ -19,11 +19,12 @@ export class Sound {
   start({ effect, tl }) { this.stop(); if (!this.on || !effect.sound) return; this.ready(); this.level = this.gain(0.5); this.playing = effect.sound(this.ctx, this.level, tl); }
   stop() { this.playing?.stop(); this.playing = null; voice.hush(); }
   phase(p, eng) {
-    if (p === 'idle' && !eng.finished) voice.hush(); // after a full run the clip may ring out
+    if (p === 'idle') { this.stop(); return; } // no picture, no sound
     this.playing?.phase?.(p);
     const id = eng.live?.effect.id, cue = CUES[id]; if (!this.on || !this.running || !cue) return;
     const hit = voice.hitOf(id), now = this.ctx.currentTime, to = (v, s) => this.level?.gain.setTargetAtTime(v, now, s);
     if (hit && p === 'purple') { voice.resume(); return; }
+    if (hit && p === 'after') voice.fade(1.5); // the blast is over: the clip leaves with the light
     if (hit && (p === 'beam' || p === 'after')) { this.level?.gain.cancelScheduledValues(0); to(p === 'beam' ? 0.6 : 0.25, p === 'beam' ? 0.002 : 0.4); return; } // the launch must be heard over the clip
     if (p !== cue[hit ? 1 : 0]) return; this.said = voice.speak(this.ctx, this.gain(1.1), id);
     if (hit) to(0.18, 0.3); // a full clip brings its own sound effects: keep ours low under it

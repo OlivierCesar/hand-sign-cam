@@ -24,4 +24,6 @@ export function resume() {
   if (!playing?.c.hit) return; const { s, g, ctx, out, c, t0, to } = playing, t = ctx.currentTime, all = c.b.duration;
   if (talk() > FADE + 0.05) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(1, t); s.stop(t0 + all); playing.to = all; } else { const from = Math.min(to, t - t0); hush(); run(ctx, out, c, from, all); }
 }
+// Fade the clip out over so many seconds, then stop it.
+export function fade(len) { if (!playing) return; const { s, g, ctx } = playing, t = ctx.currentTime; try { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, len / 4); s.stop(t + len + 0.1); } catch { /* already ended */ } }
 export function hush() { if (!playing) return; const { s, g, ctx } = playing, t = ctx.currentTime; playing = null; try { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, FADE / 3); s.stop(t + FADE * 2); } catch { /* already ended */ } }

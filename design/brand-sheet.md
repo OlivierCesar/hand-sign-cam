@@ -1,8 +1,7 @@
-# Look of the app
-- Ground #0d1211, panel #141b1a, lines #26312f, ink #e8ece6, soft ink #93a19c. One accent: gold #e6a94a, for the main button, switches and the sign meter.
-- Type: Segoe UI Variable. 28/32 title, 14/20 text, 12/16 hints. 4 px corners.
-- Motion: 140 to 160 ms, buttons press to 98%. None with "reduce motion".
-- Avoid: glass cards, purple gradients, emoji icons.
-
-# Look of Gilded Hollow
-Jade glaze (#1f7566 family) against molten gold. Light comes from the broken mouth above; seams converge behind the head. Beats: crack, dark, break, vastness, mend.
+# Look: Night light
+Shared by the app and the extension menu. The values live in `app/theme.css`.
+- Night #0b0b12, raised #14131f, lines #262536, ink #ecebf5, soft ink #a9a6c2. Violet #8f7bff for what is on or chosen, pale violet #b3a5ff for status and focus. The main button is ink on night.
+- Signature: slanted streaks of light. They show the state: dark when off, a slow sweep while loading, lit when ready, brightest while an effect plays.
+- Type: Segoe UI Variable. 30/36 title, 14/20 text (13/18 in the menu), 12/16 hints. Corners: 9 px, 12 px for pictures.
+- Motion: 140 to 160 ms, buttons press to 98%. The streaks stand still with "reduce motion".
+- Avoid: glass cards, emoji icons, a second accent colour.

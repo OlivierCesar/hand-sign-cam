@@ -1,7 +1,8 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hand Sign Cam</title><link rel="stylesheet" href="style.css"></head>
-<body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hand Sign Cam</title><link rel="icon" href="ext/icons/32.png"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="style.css"></head>
+<body data-state="off">
 <main id="stage"><canvas id="view" width="1280" height="720" aria-label="Your camera with effects"></canvas><div id="badge" hidden></div></main>
 <section id="intro"><div>
+  <div class="sky" aria-hidden="true"><svg viewBox="0 0 288 104" preserveAspectRatio="xMidYMid slice"><g class="far"><path d="M-14 120 62-16"/><path d="M58 120 134-16"/><path d="M214 120 290-16"/><path d="M262 120 338-16"/></g><g class="mid"><path d="M20 120 96-16"/><path d="M186 120 262-16"/><path d="M238 120 314-16"/></g><g class="near"><path d="M98 120 174-16"/><path d="M146 120 222-16"/></g></svg></div>
   <h1>Hand Sign Cam</h1>
   <p id="about"></p>
   <p class="warn"><b>Light warning.</b> Effects contain a bright pulse and fast moving light. If you or someone in your call is sensitive to light, turn on reduced flash first.</p>
@@ -10,9 +11,11 @@
   <p class="hint">The picture stays on this computer.</p><p id="err" role="alert"></p>
 </div></section>
 <aside id="panel" hidden>
-  <div class="sign"><svg viewBox="0 0 48 64" aria-hidden="true"><path d="M20 38 30 6M28 38 20 7"/><path d="M12 40c0-5 7-5 7 0M29 40c0-5 7-5 7 0"/><path d="M12 40v12c0 5 4 8 12 8s12-3 12-8V40"/></svg><div><b id="signName"></b><p id="status" aria-live="polite">Loading</p><i id="meter"><i></i></i></div></div>
+  <header><h2>Hand Sign Cam</h2><span id="perf"></span></header>
+  <div class="sky" aria-hidden="true"><svg viewBox="0 0 288 104" preserveAspectRatio="xMidYMid slice"><g class="far"><path d="M-14 120 62-16"/><path d="M58 120 134-16"/><path d="M214 120 290-16"/><path d="M262 120 338-16"/></g><g class="mid"><path d="M20 120 96-16"/><path d="M186 120 262-16"/><path d="M238 120 314-16"/></g><g class="near"><path d="M98 120 174-16"/><path d="M146 120 222-16"/></g></svg></div>
+  <div id="line"><i aria-hidden="true"></i><p id="status" aria-live="polite">Loading</p></div><i id="meter"><i></i></i>
   <button id="fire" class="main">Play now <kbd>Space</kbd></button>
-  <label class="field"><span>Effect</span><select id="effect"></select></label>
+  <fieldset><legend>Effect</legend><div id="effects"></div></fieldset>
   <label class="field"><span>Camera</span><select id="camera"></select></label>
   <label class="field"><span>Intensity <output id="intensityOut"></output></span><input type="range" id="intensity" min="0.3" max="1.3" step="0.05"></label>
   <label class="field"><span>Duration <output id="holdOut"></output></span><input type="range" id="hold" min="3" max="30" step="1"></label>
@@ -26,6 +29,5 @@
   <label class="field"><span>Purple voice <output id="clipName"></output></span><input type="file" id="clip" accept="audio/*"></label>
   <button id="clipOff" hidden>Remove purple clip</button>
   <button id="clean">Hide controls <kbd>H</kbd></button>
-  <p class="hint" id="perf"></p>
 </aside>
 <script type="module" src="src/main.js"></script></body></html>
