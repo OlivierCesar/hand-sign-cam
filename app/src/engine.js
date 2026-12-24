@@ -76,8 +76,8 @@ export class Engine {
     const v = readFace(pts, p => { const o = this.c.toOutput(p, this.settings.mirror); return { x: (o.x - 0.5) * a, y: 0.5 - o.y }; });
     if (!F.v) F.v = v; else { const move = Math.hypot(v[17] - F.v[17], v[18] - F.v[18]) / v[19], k = Math.min(1, 0.45 + move * 8); F.v = F.v.map((x, i) => x + (v[i] - x) * k); }
   }
-  // Call this when nobody is in view: the whole picture is the room.
-  saveRoom() { if (this.playing || !this.last) return false; this.c.learn(true); return true; }
+  // Call this when nobody is in view: the picture becomes the photo of the empty room.
+  saveRoom() { if (this.playing || !this.last) return false; this.c.save(); return true; }
   // While an effect that stays on the hand plays: follow the hand nearest to where it was.
   follow(src, now, w, h) {
     let near = null, far = 0.3; for (const hand of this.tracker.detectHands(src, now, w, h)) { const p = this.c.toOutput(this.live.sign.anchor(hand), this.settings.mirror), d = Math.hypot(p.x - this.hand.x, p.y - this.hand.y); if (d < far) { far = d; near = p; } }
