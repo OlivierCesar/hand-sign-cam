@@ -9,7 +9,7 @@ Hand photos with the effects added. With a face in view, the hair and eyes chang
 | Effect | Sign | What happens |
 |---|---|---|
 | **Infinite Void** (default) | Index and middle finger crossed, the others folded | Lines of light rush out of your fingers, the picture goes white, and a black hole with a pale rainbow ring opens in deep space. White paint tears across it and brings the room back |
-| **Hollow Purple** | Both index fingers up, one on each hand, other fingers folded | Red lights up on your right index, blue on your left. Touch your fingers together and they merge into purple. It stays on your right index, then leaves as a beam that takes over the picture |
+| **Hollow Purple** | One index finger up, other fingers folded, then the same with your other hand | A sphere lights up on each finger as it goes up: red on the right, blue on the left. Touch your fingers together and they merge into purple. It stays on your right index, then leaves as a beam that takes over the picture |
 | **Gilded Hollow** | Pick it in the panel, then cross your fingers | An original effect: gold cracks race out from your fingertips, the room falls away like broken porcelain, and you stand inside a vast bowl mended with molten gold |
 
 Both signs work at the same time; you do not need to switch. During Infinite Void and Hollow Purple your hair turns white and floats a little, and your eyes glow blue.
@@ -83,7 +83,7 @@ Keep the clean window open and not minimised. You can add settings to the addres
 | Other hands wrongly accepted (V, U, open palm, fist, pointing and 14 more letters) | 0 of 246 |
 | Separate Flickr photos | 1 of 9 crossed; 0 of 8 wrong. Hands behind backs, close-ups and dark shots are missed |
 | Same hands tilted up to 60 degrees and mirrored | 230 of 280 crossed, 0 of 2,630 wrong (calculated from the detected points) |
-| One index finger up (letter D). Hollow Purple needs two such hands | 19 of 26. The model found no hand in 5 |
+| One index finger up (letter D). One such hand starts Hollow Purple | 19 of 26. The model found no hand in 5 |
 | Other hands wrongly accepted as an index finger, tilted and mirrored too | 40 of 2,580, mostly a hooked index finger |
 | Speed at 1280 x 720, RTX 3060 Ti, Chrome through Direct3D 11 | Keeps up with a 25 fps test video. About 15 ms a frame, most of it the person mask |
 | Flashes a second, over a quarter of the picture (limit is 3) | 2 or fewer for every effect, also with Reduced flash |

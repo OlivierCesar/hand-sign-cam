@@ -18,7 +18,7 @@ export class Engine {
   // The chosen effect answers to its own sign. Every other sign plays the first effect registered for it.
   setEffect(e) {
     this.stop(); this.effect = e; const used = new Set([e.sign]);
-    this.slots = [e, ...this.all.filter(x => !used.has(x.sign) && used.add(x.sign))].map(effect => ({ effect, sign: signs.find(s => s.id === effect.sign) || signs[0], hold: new HoldTrigger() }));
+    this.slots = [e, ...this.all.filter(x => !used.has(x.sign) && used.add(x.sign))].map(effect => { const sign = signs.find(s => s.id === effect.sign) || signs[0]; return { effect, sign, hold: new HoldTrigger(sign.holdMs ? { holdMs: sign.holdMs } : {}) }; });
     for (const s of this.slots) { if (!this.made.has(s.effect.id)) { this.made.set(s.effect.id, s.effect.create(this.c.gl)); this.warm(s.effect, this.made.get(s.effect.id)); } s.fx = this.made.get(s.effect.id); }
     this.live = this.slots[0]; this.sign = this.live.sign;
   }
@@ -44,21 +44,29 @@ export class Engine {
   look(src, now, w, h) {
     const hands = this.tracker.detectHands(src, now, w, h); this.handsSeen = hands.length; this.score = 0; this.progress = 0; let fired = null;
     for (const slot of this.slots) {
-      const all = hands.map(hand => ({ hand, s: slot.sign.score(hand) })).sort((a, b) => b.s - a.s), pair = slot.sign.pair;
-      let score = (pair ? all[1] : all[0])?.s || 0; const best = all[0]?.hand;
-      if (pair && score && Math.hypot(all[0].hand.image[0].x - all[1].hand.image[0].x, all[0].hand.image[0].y - all[1].hand.image[0].y) < 0.06) score = 0; // one hand, found twice
+      const all = hands.map(hand => ({ hand, s: slot.sign.score(hand) })).sort((a, b) => b.s - a.s), score = all[0]?.s || 0, best = all[0]?.hand;
       const r = slot.hold.update(score, now); this.score = Math.max(this.score, score);
       if (r.progress > this.progress) this.progress = r.progress;
-      if (r.fired && !fired) { fired = slot; if (pair) { this.tips = {}; this.live = slot; this.assign(hands, now); this.hand = { ...this.tips.right.to }; } else { this.tips = null; this.hand = this.c.toOutput(slot.sign.anchor(best), this.settings.mirror); } }
+      if (r.fired && !fired) { fired = slot; if (slot.sign.join) { this.tips = {}; this.live = slot; this.assign([best], now); this.assign(hands, now); this.hand = { ...(this.tips.right || this.tips.left).to }; } else { this.tips = null; this.hand = this.c.toOutput(slot.sign.anchor(best), this.settings.mirror); } }
     }
     return fired;
   }
-  // Which hand is the right one? The camera faces you, so your right hand is on the left of the raw picture. Wrists are compared, not
-  // fingertips, because the fingertips meet. With one hand in view, it is the one whose wrist was nearest.
+  // Which hand is which? The first hand is named by the hand model. Checked on a raw, unmirrored picture: its "Right" is your right hand.
+  // The second hand joins once it makes the sign too. After that they are told apart by which wrist is further left: fingertips meet, wrists do not.
   assign(hands, now) {
-    const T = this.tips, put = (k, h) => { const p = this.c.toOutput(this.live.sign.anchor(h), this.settings.mirror), o = T[k]; T[k] = { ...(o || p), to: p, wrist: h.image[0], at: now }; };
-    if (hands.length > 1) { const [a, b] = hands.slice(0, 2).sort((x, y) => x.image[0].x - y.image[0].x); if (Math.hypot(a.image[0].x - b.image[0].x, a.image[0].y - b.image[0].y) >= 0.06) { put('right', a); put('left', b); return; } }
-    if (hands.length) { const h = hands[0], far = k => T[k] ? Math.hypot(h.image[0].x - T[k].wrist.x, h.image[0].y - T[k].wrist.y) : 9, k = far('right') <= far('left') ? 'right' : 'left'; if (far(k) < 0.35) put(k, h); }
+    const T = this.tips, sign = this.live.sign, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), other = k => k === 'right' ? 'left' : 'right';
+    const put = (k, h) => { const p = this.c.toOutput(sign.anchor(h), this.settings.mirror), o = T[k]; T[k] = { ...(o || p), to: p, wrist: h.image[0], at: now, lost: 0 }; };
+    if (!T.right && !T.left) { if (hands[0]) put(hands[0].side === 'Left' ? 'left' : 'right', hands[0]); return; }
+    const two = hands.length > 1 && dist(hands[0].image[0], hands[1].image[0]) >= 0.06;
+    if (T.right && T.left) {
+      if (two) { const [a, b] = hands.slice(0, 2).sort((x, y) => x.image[0].x - y.image[0].x); put(this.leftmost, a); put(other(this.leftmost), b); }
+      else if (hands.length) { const w = hands[0].image[0], k = dist(w, T.right.wrist) <= dist(w, T.left.wrist) ? 'right' : 'left'; if (dist(w, T[k].wrist) < 0.35) put(k, hands[0]); }
+      return;
+    }
+    const k = T.right ? 'right' : 'left', near = hands.slice().sort((a, b) => dist(a.image[0], T[k].wrist) - dist(b.image[0], T[k].wrist));
+    if (near[0] && dist(near[0].image[0], T[k].wrist) < 0.35) put(k, near[0]); else return;
+    this.joining = two && sign.score(near[1]) >= 0.5 ? (this.joining || 0) + 1 : 0;
+    if (this.joining >= 3) { this.joining = 0; put(other(k), near[1]); this.leftmost = near[0].image[0].x < near[1].image[0].x ? k : other(k); }
   }
   // Points arrive every second frame; glide to them so nothing jumps.
   glide(dt, now) { const k = 1 - Math.exp(-dt * 20); for (const n of ['right', 'left']) { const p = this.tips[n]; if (!p) continue; p.x += (p.to.x - p.x) * k; p.y += (p.to.y - p.y) * k; p.lost = (now - p.at) / 1000; } }

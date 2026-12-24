@@ -6,20 +6,21 @@ for (const k of ['effect', 'camera', 'quality']) if (q.has(k)) S[k] = q.get(k);
 for (const k of ['calm', 'mirror', 'sound', 'sign']) if (q.has(k)) S[k] = q.get(k) === '1';
 for (const k of ['intensity', 'hold']) if (q.has(k) && isFinite(+q.get(k))) S[k] = +q.get(k);
 const video = document.createElement('video'); video.muted = true; video.playsInline = true;
-let eng, audio, playing, stream, level; const current = () => effects.find(e => e.id === S.effect) || effects[0];
+let eng, audio, playing, stream, level, master; const current = () => effects.find(e => e.id === S.effect) || effects[0];
 
 const clean = on => document.body.classList.toggle('clean', on);
 const status = t => { $('status').textContent = t; };
 function describe() { $('about').textContent = current().about || ''; if (eng) $('signName').replaceChildren(...eng.slots.map(x => { const d = document.createElement('div'); d.textContent = `${x.sign.label}: ${x.effect.label}`; return d; })); }
-function playSound({ effect, tl }) { playing?.stop(); playing = null; voice.hush(); if (!S.sound || !effect.sound) return; readySound(); const g = audio.createGain(); g.gain.value = 0.5; g.connect(audio.destination); playing = effect.sound(audio, g, tl); level = g; }
+function playSound({ effect, tl }) { playing?.stop(); playing = null; voice.hush(); if (!S.sound || !effect.sound) return; readySound(); const g = audio.createGain(); g.gain.value = 0.5; g.connect(master); playing = effect.sound(audio, g, tl); level = g; }
 
-function readySound() { if (!audio) { audio = new AudioContext(); for (const e of effects) e.preload?.(audio); for (const e of effects) voice.load(audio, e.id).catch(() => status('A voice clip could not be read. Pick another.')); } audio.resume(); }
+function readySound() { if (!audio) { audio = new AudioContext(); master = audio.createDynamicsCompressor(); master.threshold.value = -4; master.knee.value = 3; master.ratio.value = 20; master.attack.value = 0.002; master.connect(audio.destination); /* keeps clip and effects together from distorting */ for (const e of effects) e.preload?.(audio); for (const e of effects) voice.load(audio, e.id).catch(() => status('A voice clip could not be read. Pick another.')); } audio.resume(); }
 // One voice slot per effect: effect, field, the phase that starts the clip, and the phase that starts a clip with a known blast time.
 const SLOTS = [['infinite-void', 'clipVoid', 'dark', 'dark'], ['hollow-purple', 'clip', 'purple', 'blue']];
 async function showClip([id, el]) { const f = await voice.clip(id).catch(() => null); $(el + 'Name').textContent = f ? f.name : await voice.mine(id) ? 'Your voice folder' : 'None'; $(el + 'Off').hidden = !f; }
 function say(p) { const e = eng.live.effect, x = SLOTS.find(x => x[0] === e.id); if (!S.sound || !audio || !x) return; const hit = voice.hitOf(e.id);
   if (hit && p === 'purple') { voice.resume(); return; }
-  if (p !== x[hit ? 3 : 2]) return; const g = audio.createGain(); g.gain.value = 1.1; g.connect(audio.destination); window.said = voice.speak(audio, g, e.id);
+  if (hit && level && (p === 'beam' || p === 'after')) { level.gain.cancelScheduledValues(0); level.gain.setTargetAtTime(p === 'beam' ? 0.6 : 0.25, audio.currentTime, p === 'beam' ? 0.002 : 0.4); return; } // the launch must be heard over the clip
+  if (p !== x[hit ? 3 : 2]) return; const g = audio.createGain(); g.gain.value = 1.1; g.connect(master); window.said = voice.speak(audio, g, e.id);
   if (hit) level?.gain.setTargetAtTime(0.18, audio.currentTime, 0.3); // a full clip brings its own sound effects: keep ours low under it
 }
 async function openCamera() {
@@ -49,7 +50,7 @@ async function start() {
     if (!navigator.mediaDevices) throw new Error('Open this page at http://localhost, not as a file.');
     await openCamera(); const tracker = await Tracker.create();
     eng = new Engine($('view'), { effect: current(), effects, tracker, settings: S }); eng.settings = S; eng.talk = voice.talk; window.engine = eng;
-    eng.on('start', playSound); eng.on('phase', p => { if (p === 'idle' && !eng.finished) voice.hush(); /* after a full run the clip may ring out */ playing?.phase?.(p); say(p); if (p === 'hold') status('Bring your index fingers together'); else if (p !== 'idle') status(p[0].toUpperCase() + p.slice(1)); });
+    eng.on('start', playSound); eng.on('phase', p => { if (p === 'idle' && !eng.finished) voice.hush(); /* after a full run the clip may ring out */ playing?.phase?.(p); say(p); if (p === 'red') status('Raise your other index finger'); else if (p === 'hold') status('Bring your index fingers together'); else if (p !== 'idle') status(p[0].toUpperCase() + p.slice(1)); });
     describe(); $('intro').hidden = true; $('panel').hidden = false; if (q.get('clean') === '1') clean(true); loop();
   } catch (e) {
     const known = { NotAllowedError: 'The camera is blocked. Allow it from the icon in the address bar, then try again.', NotFoundError: 'No camera found. Plug one in, then try again.', NotReadableError: 'Another app is using the camera. Close it, then try again.' };

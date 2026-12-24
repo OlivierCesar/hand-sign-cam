@@ -23,7 +23,7 @@ test('tilt and mirror', () => {
   console.log(`tilt and mirror: ${tp}/${P.length * n} true positives, ${fp}/${N.length * n} false positives`);
   assert.equal(fp, 0); assert.equal(tp, count(P) * n, 'result must not depend on tilt or mirroring');
 });
-test('one index finger up (the sign needs two such hands)', () => {
+test('one index finger up', () => {
   // D is an index finger up. L is left out: index up with the thumb out is allowed.
   const hit = (d, deg = 0, flip = false) => d.hands.some(h => point(change(h, deg, flip)) >= .5), P = data.filter(d => d.sign === 'D'), seen = P.filter(d => d.hands.length), N = data.filter(d => !['D', 'L'].includes(d.sign) && d.hands.length);
   const tp = P.filter(d => hit(d)).length, wrong = {}; let fp = 0, tilted = 0; for (const deg of [-60, -30, 0, 30, 60]) for (const flip of [false, true]) { for (const d of N) if (hit(d, deg, flip)) { fp++; wrong[d.sign] = (wrong[d.sign] || 0) + 1; } tilted += P.filter(d => hit(d, deg, flip)).length; }

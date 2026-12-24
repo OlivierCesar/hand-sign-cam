@@ -1,10 +1,11 @@
 import { measure } from './crossed-fingers.js';
 import { toPixels } from './geometry.js';
 
-// Both index fingers up, one on each hand, the other fingers folded. `pair` tells the engine that two hands must score.
+// An index finger up, the other fingers folded. `join`: one hand starts it, and the other hand can join later with the same sign.
 export const id = 'two-index';
-export const label = 'Both index fingers up, then touch them';
-export const pair = true;
+export const label = 'One index finger up, then the other, then touch them';
+export const join = true;
+export const holdMs = 450; // one raised finger is a common gesture, so it must be held a little longer
 
 const ramp = (v, bad, good) => Math.max(0, Math.min(1, (v - bad) / (good - bad)));
 

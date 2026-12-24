@@ -1,7 +1,7 @@
 // Hollow Purple: a fan homage. All pictures are computed here; the sounds are synthesis plus CC0 recordings (app/sounds). Nothing is taken from the show.
 // Your two index fingers lead it:
-//   red     a red sphere that pushes outward lights up on the right index
-//   blue    a blue sphere that pulls everything in answers on the left index
+//   red     one index finger goes up and its sphere lights up: red on the right hand, blue on the left. It waits for the other finger
+//   blue    the other index finger goes up and the second sphere lights up
 //   hold    they stay on your fingers, and lightning grows between them as the fingers come closer
 //   merge   the fingers touch: the spheres spiral into each other and turn purple
 //   purple  the purple sphere stays on the right index
@@ -13,28 +13,30 @@ import { NOISE } from './noise.js';
 
 export const id = 'hollow-purple';
 export const label = 'Hollow Purple';
-export const about = 'Raise both index fingers: red on the right, blue on the left. Touch them together to make purple. It stays on your right index, then locks on and fires at the middle of the camera.';
+export const about = 'Raise one index finger for the first sphere, then the other for the second: red on the right, blue on the left. Touch them together to make purple. It stays on your right index, then locks on and fires at the middle of the camera.';
 export const sign = 'two-index';
-export const phases = { red: 0.9, blue: 0.9, hold: 1.4, merge: 1.4, purple: 2.3, beam: 1.9, after: 2.2 }; // hold lasts until your fingers touch
-export const warmAt = [0.5, 2.5, 4.2, 6, 7.3, 8.3, 9.4];
+export const phases = { red: 0.9, blue: 0.9, hold: 1.4, merge: 1.4, purple: 2.3, beam: 0.75, after: 1.8 }; // hold lasts until your fingers touch
+export const warmAt = [0.5, 2.5, 4.2, 6, 7.1, 7.5, 8.4];
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const step = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 const mix = (a, b, k) => a + (b - a) * k, blend = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k) });
-const names = Object.keys(phases), LOCK = 0.35, TOUCH = 0.17; // fingertip distance that counts as touching, in picture heights
+const names = Object.keys(phases), LOCK = 0.35, FAST = 1.9 / phases.beam, TOUCH = 0.17; // fingertip distance that counts as touching, in picture heights
 
 // One performance. step(dt, tips) moves it on and returns everything the picture needs. Points: centre 0, height 1, y up.
 export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false } = {}) {
   const P = p => ({ x: (p.x - 0.5) * aspect, y: 0.5 - p.y }), home = P(at);
   let n = 0, ts = 0, T = 0, R = home, L = home, from = null, gap = 1, quit = 0, front = 0, locked = null, extra = 0; // extra: how much longer the purple sphere waits for a spoken clip
   const len = () => phases[names[n]] + (n === 4 ? extra : 0), next = talk => { ts -= len(); n++; if (n === 4) extra = talk; };
+  const age = { right: live ? 0 : 1e-6, left: 0 }; // seconds since each sphere lit up, 0 = not yet
   return {
     step(dt, tips, { calm = false, talk = 0 } = {}) {
-      T += dt; ts += dt; const phase = () => names[n] || 'done';
+      T += dt; ts += dt; for (const k of ['right', 'left']) if (age[k] || (live ? tips?.[k] : n > 0)) age[k] += dt || 1e-6;
+      const phase = () => names[n] || 'done';
       if (live) { if (tips?.right) R = P(tips.right); if (tips?.left && n < 3) L = P(tips.left); }
       else { const k = phase() === 'hold' ? step(0, phases.hold, ts) : n > 2 ? 1 : 0, w = 0.31 * (1 - k) + 0.05; R = { x: home.x + w, y: home.y + 0.012 * Math.sin(T * 2) }; L = { x: home.x - w, y: home.y + 0.012 * Math.sin(T * 2 + 1) }; }
-      const lost = live ? Math.max(tips?.right?.lost ?? 9, tips?.left?.lost ?? 9) : 0, both = live ? Math.min(tips?.right?.lost ?? 9, tips?.left?.lost ?? 9) : 0, d = Math.hypot(R.x - L.x, R.y - L.y); if (lost < 0.15) gap = d;
-      if (phase() === 'red' && ts >= phases.red) next();
+      const second = Math.min(age.right, age.left), lost = live ? Math.max(tips?.right?.lost ?? 9, tips?.left?.lost ?? 9) : 0, both = live ? Math.min(tips?.right?.lost ?? 9, tips?.left?.lost ?? 9) : 0, d = Math.hypot(R.x - L.x, R.y - L.y); if (lost < 0.15) gap = d;
+      if (phase() === 'red') { if (live ? second > 0 && ts > 0.25 : ts >= phases.red) { n++; ts = 0; quit = 0; } else if (live && (both > 1 || ts > 30)) quit += dt; else quit = 0; }
       if (phase() === 'blue' && ts >= phases.blue) next();
       // Touching fingers often hide each other from the hand model: losing one hand while they were close also counts.
       if (phase() === 'hold') {
@@ -46,14 +48,14 @@ export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false 
       const wait = phases.purple + extra;
       // Lock: just before it fires, the start point stops following the hand, so the shot runs in one straight line to the middle.
       if (locked) R = locked; else if (n > 4 || (n === 4 && ts >= wait - LOCK)) locked = R;
-      const ph = quit > 0.6 ? 'done' : phase(), i = n, m = i < 3 ? 0 : i > 3 ? 1 : clamp(ts / phases.merge), b = i === 5 ? ts : 0, a = i === 6 ? clamp(ts / phases.after) : i > 6 ? 1 : 0, fade = 1 - step(0, 0.6, quit);
+      const ph = quit > 0.6 ? 'done' : phase(), i = n, m = i < 3 ? 0 : i > 3 ? 1 : clamp(ts / phases.merge), b = i === 5 ? ts * FAST : 0, a = i === 6 ? clamp(ts / phases.after) : i > 6 ? 1 : 0, fade = 1 - step(0, 0.6, quit);
       // the two spheres: on the fingertips, then one spiral into the right index
-      let r = R, l = L; const near = i < 3 ? step(0.75, TOUCH, d) * step(0.2, 0.9, T - phases.red) : 1;
+      let r = R, l = L; const near = i < 3 ? step(0.75, TOUCH, d) * step(0.2, 0.9, second) : 1;
       if (i === 3) {
         const c = blend(blend(from.R, from.L, 0.5), R, step(0.1, 0.85, m)), v = { x: (from.R.x - from.L.x) / 2, y: (from.R.y - from.L.y) / 2 }, len = Math.hypot(v.x, v.y) || 1e-3, turn = 13 * Math.pow(m, 1.9);
         const far = mix(len, 0.105, step(0, 0.35, m)) * (1 - step(0.30, 0.94, m)), co = Math.cos(turn) * far / len, si = Math.sin(turn) * far / len, o = { x: v.x * co - v.y * si, y: v.x * si + v.y * co }; r = { x: c.x + o.x, y: c.y + o.y }; l = { x: c.x - o.x, y: c.y - o.y };
       }
-      const grow = (t0, len) => { const q = clamp((T - t0) / len); return q <= 0 ? 0 : 1 - Math.pow(1 - q, 3) + 0.16 * Math.sin(q * Math.PI); };
+      const grow = t => { const q = clamp((t - 0.1) / 0.75); return q <= 0 ? 0 : 1 - Math.pow(1 - q, 3) + 0.16 * Math.sin(q * Math.PI); };
       const small = i > 3 ? 0 : (1 - 0.30 * step(0, 0.6, m)) * (1 - step(0.72, 1, m)) * fade, breathe = 1 + 0.04 * Math.sin(T * 5);
       const born = i < 3 ? 0 : i === 3 ? 0.052 * step(0.55, 1, m) : mix(0.052, 0.112, i > 4 ? 1 : step(0, 1, ts / 0.95)), tight = i === 4 ? 1 - 0.26 * step(wait - 0.5, wait, ts) : 0.74;
       // the beam: its head starts slowly and speeds up; the tube then widens until the camera is inside it
@@ -61,7 +63,7 @@ export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false 
       const wide = i === 5 ? 0.026 + 0.030 * step(0.1, 0.6, b) + 0.80 * Math.pow(clamp((b - 0.50) / 1.15), 2.0) : 0;
       return {
         phase: ph, end: 0, marks: {}, follow: a === 0, near: near * fade, join: i < 3 ? near * 0.55 * fade : i === 3 ? 0.55 + 0.45 * step(0, 0.5, m) : 0,
-        red: { ...r, r: 0.060 * grow(0.15, 0.75) * small * breathe }, blue: { ...l, r: 0.060 * grow(phases.red, 0.75) * small * breathe },
+        red: { ...r, r: 0.060 * grow(age.right) * small * breathe }, blue: { ...l, r: 0.060 * grow(age.left) * small * breathe },
         purple: { ...(i === 3 ? blend(r, l, 0.5) : R), r: born * (i >= 4 ? tight : 1) * (i > 5 ? 0 : 1) }, spark: i === 3 ? step(0.60, 0.94, m) * 0.75 : i === 4 ? 0.75 * (1 - step(0, 0.55, ts)) : 0,
         lock: i === 4 ? step(wait - LOCK - 0.35, wait - 0.05, ts) : i === 5 ? 1 - step(0, 0.3, b) : 0,
         front, wide, white: i === 5 ? step(1.05, 1.62, b) : i > 5 ? 1 : 0, after: a, dark: step(0, 1.15, T) * (0.86 + 0.10 * step(0, 1, m)) * fade * (1 - step(0.05, 0.85, a)),
@@ -189,14 +191,16 @@ export function sound(ctx, out) {
   const air = (f0, f1, len, q, g) => { const s = keep(ctx.createBufferSource()), f = ctx.createBiquadFilter(), t = now(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); s.connect(f); f.connect(g); s.start(t); s.stop(t + len + 0.05); };
   const clip = (n, level, { rate = 1, wait = 0, loop = false } = {}) => { if (!(clips[n] instanceof AudioBuffer)) return null; const s = keep(ctx.createBufferSource()), g = ctx.createGain(); s.buffer = clips[n]; s.loop = loop; s.playbackRate.value = rate; g.gain.value = level; s.connect(g); g.connect(bus); s.start(now() + wait); return { s, g }; };
   const ease = (x, v, len, rate) => { if (!x) return; x.g.gain.setTargetAtTime(v, now(), len / 3); if (rate) x.s.playbackRate.setTargetAtTime(rate, now(), len / 3); if (v === 0) x.s.stop(now() + len * 2); };
+  // The shot itself: a sharp crack, a falling zap and a deep punch, all in the first third of a second.
+  const crack = () => { air(5200, 700, 0.22, 0.5, env([[0.004, 1.4], [0.22, 0.0001]])); tone('sawtooth', 2400, 70, 0.38, env([[0.006, 0.38], [0.38, 0.0001]])); tone('square', 900, 45, 0.26, env([[0.004, 0.20], [0.26, 0.0001]])); tone('sine', 190, 30, 0.9, env([[0.008, 1.3], [0.9, 0.0001]])); };
   let hum, low;
   const on = {
     red() { clip('appear', 0.5, { rate: 1.25 }); hum = clip('hum', 0.0001, { loop: true, rate: 1.1 }); ease(hum, 0.35, 0.8); tone('sawtooth', 220, 330, 1.6, env([[0.2, 0.05], [1.6, 0.0001]])); },
     blue() { clip('appear', 0.55, { rate: 0.7 }); low = clip('hum', 0.0001, { loop: true, rate: 0.6 }); ease(low, 0.5, 0.8); tone('sine', 70, 110, 1.8, env([[0.2, 0.25], [1.8, 0.0001]])); },
     merge() { clip('merge', 0.7); clip('merge', 0.5, { rate: 0.6, wait: 0.25 }); ease(hum, 0.6, 1.2, 2.3); ease(low, 0.6, 1.2, 1.4); const l = phases.merge; tone('sine', 90, 540, l, env([[l * 0.8, 0.22], [l + 0.1, 0.0001]])); air(300, 4800, l, 1.6, env([[l * 0.9, 0.28], [l + 0.12, 0.0001]])); },
     purple() { ease(hum, 0.22, 0.4, 0.8); ease(low, 0.65, 0.4, 0.5); const l = phases.purple; tone('sine', 160, 42, 1.1, env([[0.02, 0.6], [1.1, 0.0001]])); tone('sine', 46, 62, l, env([[0.5, 0.30], [l, 0.42], [l + 0.1, 0.0001]])); air(200, 1900, l, 1.2, env([[l * 0.5, 0.02], [l - 0.05, 0.22], [l, 0.0001]])); },
-    beam() { ease(hum, 0, 0.2); ease(low, 0, 0.5); clip('launch', 1.0, { rate: 0.62 }); clip('launch', 0.6, { rate: 1.05 }); clip('boom', 1.1, { rate: 0.8 }); const b = clip('beam', 0.0001, { rate: 0.75 }), l = phases.beam; ease(b, 1.0, 0.35, 1.15); if (b) { b.g.gain.setTargetAtTime(0.0001, now() + l, 0.5); }
-      tone('sine', 60, 34, l + 0.8, env([[0.05, 0.7], [l, 0.8], [l + 0.8, 0.0001]])); tone('sawtooth', 110, 55, l, env([[0.05, 0.10], [l, 0.0001]])); air(500, 3200, l, 0.6, env([[0.06, 0.35], [l * 0.75, 0.75], [l + 0.4, 0.0001]])); clip('crash', 0.9, { rate: 0.6, wait: 0.95 }); },
+    beam() { ease(hum, 0, 0.2); ease(low, 0, 0.5); crack(); clip('launch', 1.0, { rate: 0.62 }); clip('launch', 0.7, { rate: 1.15 }); clip('boom', 1.1, { rate: 0.8 }); const b = clip('beam', 0.0001, { rate: 0.75 }), l = 1.5; ease(b, 1.0, 0.35, 1.15); if (b) { b.g.gain.setTargetAtTime(0.0001, now() + l, 0.5); }
+      tone('sine', 60, 34, l + 0.8, env([[0.05, 0.7], [l, 0.8], [l + 0.8, 0.0001]])); tone('sawtooth', 110, 55, l, env([[0.05, 0.10], [l, 0.0001]])); air(500, 3200, l, 0.6, env([[0.06, 0.35], [l * 0.75, 0.75], [l + 0.4, 0.0001]])); clip('crash', 0.9, { rate: 0.6, wait: 0.4 }); },
     after() { clip('crash', 0.35, { rate: 0.42 }); air(1400, 110, 2, 0.5, env([[0.05, 0.35], [2, 0.0001]])); },
   };
   return { phase(p) { on[p]?.(); }, stop() { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.08); for (const n of nodes) { try { n.stop(ctx.currentTime + 0.5); } catch { /* already ended */ } } } };
