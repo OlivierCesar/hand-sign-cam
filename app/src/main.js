@@ -10,8 +10,8 @@ let eng, audio, playing, stream; const current = () => effects.find(e => e.id ==
 
 const clean = on => document.body.classList.toggle('clean', on);
 const status = t => { $('status').textContent = t; };
-function describe() { $('about').textContent = current().about || ''; if (eng) $('signName').textContent = eng.sign.label; }
-function playSound(tl) { playing?.stop(); playing = null; if (!S.sound || !current().sound) return; audio ||= new AudioContext(); audio.resume(); const g = audio.createGain(); g.gain.value = 0.5; g.connect(audio.destination); playing = current().sound(audio, g, tl); }
+function describe() { $('about').textContent = current().about || ''; if (eng) $('signName').replaceChildren(...eng.slots.map(x => { const d = document.createElement('div'); d.textContent = `${x.sign.label}: ${x.effect.label}`; return d; })); }
+function playSound({ effect, tl }) { playing?.stop(); playing = null; if (!S.sound || !effect.sound) return; audio ||= new AudioContext(); audio.resume(); const g = audio.createGain(); g.gain.value = 0.5; g.connect(audio.destination); playing = effect.sound(audio, g, tl); }
 
 async function openCamera() {
   stream?.getTracks().forEach(t => t.stop());
@@ -26,7 +26,7 @@ let last = 0, shown = 0, count = 0, since = 0;
 function draw() {
   if (!eng || video.readyState < 2) return; const now = Math.max(last + 1, performance.now()); last = now;
   eng.frame(video, video.videoWidth, video.videoHeight, now); count++;
-  if (now - shown > 120) { shown = now; $('meter').firstChild.style.transform = `scaleX(${eng.playing ? 1 : eng.progress})`; if (!eng.playing) status(!S.sign ? 'Hand sign is off' : eng.handsSeen ? 'Hand seen. Cross index and middle.' : 'Show your hand'); }
+  if (now - shown > 120) { shown = now; $('meter').firstChild.style.transform = `scaleX(${eng.playing ? 1 : eng.progress})`; if (!eng.playing) status(!S.sign ? 'Hand sign is off' : eng.handsSeen ? 'Hand seen. Make a sign and hold it.' : 'Show your hand'); }
   if (now - since > 1000) { $('perf').textContent = `${Math.round(count * 1000 / (now - since))} frames per second`; count = 0; since = now; }
 }
 const loop = () => { draw(); video.requestVideoFrameCallback(loop); };
@@ -38,7 +38,7 @@ async function start() {
   try {
     if (!navigator.mediaDevices) throw new Error('Open this page at http://localhost, not as a file.');
     await openCamera(); const tracker = await Tracker.create();
-    eng = new Engine($('view'), { effect: current(), tracker, settings: S }); eng.settings = S; window.engine = eng;
+    eng = new Engine($('view'), { effect: current(), effects, tracker, settings: S }); eng.settings = S; window.engine = eng;
     eng.on('start', playSound); eng.on('phase', p => { if (p !== 'idle') status(p[0].toUpperCase() + p.slice(1)); });
     describe(); $('intro').hidden = true; $('panel').hidden = false; if (q.get('clean') === '1') clean(true); loop();
   } catch (e) {

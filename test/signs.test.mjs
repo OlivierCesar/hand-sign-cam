@@ -1,6 +1,6 @@
 // Real detections, plus tilted and mirrored copies, through the shipped classifier.
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
-import { score } from '../app/src/signs/crossed-fingers.js'; import { HoldTrigger } from '../app/src/signs/hold.js';
+import { score } from '../app/src/signs/crossed-fingers.js'; import { score as horns } from '../app/src/signs/horns.js'; import { HoldTrigger } from '../app/src/signs/hold.js';
 const data = JSON.parse(fs.readFileSync(new URL('landmarks.json', import.meta.url)));
 const pt = a => a.map(([x, y, z]) => ({ x, y, z }));
 // Turn in the image plane and mirror, in pixels, the same way for both views.
@@ -22,6 +22,12 @@ test('tilt and mirror', () => {
   for (const deg of [-60, -30, 0, 30, 60]) for (const flip of [false, true]) { n++; tp += count(P, deg, flip); fp += count(N, deg, flip); }
   console.log(`tilt and mirror: ${tp}/${P.length * n} true positives, ${fp}/${N.length * n} false positives`);
   assert.equal(fp, 0); assert.equal(tp, count(P) * n, 'result must not depend on tilt or mirroring');
+});
+test('horns: index and little finger up', () => {
+  const hit = (d, deg = 0, flip = false) => d.hands.some(h => horns(change(h, deg, flip)) >= .5), P = data.filter(d => d.sign === 'horns'), seen = P.filter(d => d.hands.length), N = data.filter(d => d.sign !== 'horns' && d.hands.length);
+  const tp = P.filter(d => hit(d)).length; let fp = 0, tilted = 0; for (const deg of [-60, -30, 0, 30, 60]) for (const flip of [false, true]) { fp += N.filter(d => hit(d, deg, flip)).length; tilted += P.filter(d => hit(d, deg, flip)).length; }
+  console.log(`horns: ${tp}/${P.length} close-up photos (${seen.length} where the model found a hand); false positives ${fp}/${N.length * 10} with tilt and mirror`);
+  assert.equal(fp, 0); assert.ok(tp / seen.length >= .75); assert.equal(tilted, tp * 10);
 });
 test('hold trigger', () => {
   const run = f => { const t = new HoldTrigger(); const at = []; for (let ms = 0; ms < 6000; ms += 33) if (t.update(f(ms), ms).fired) at.push(ms); return at; };

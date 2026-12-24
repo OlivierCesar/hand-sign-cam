@@ -1,15 +1,20 @@
 # Hand Sign Cam
 
-Cross your index and middle finger in front of your webcam and open **Infinite Void** behind you. Made for Google Meet, Teams and Zoom.
+Make a hand sign in front of your webcam: open **Infinite Void** behind you, or fire **Hollow Purple** at the camera. Made for Google Meet, Teams and Zoom.
 
-![Four moments of the Infinite Void effect behind a hand making the sign](docs/demo.jpg)
+![Top: three moments of Infinite Void behind a hand. Bottom: three moments of Hollow Purple](docs/demo.jpg)
 
-| Effect | What happens |
-|---|---|
-| **Infinite Void** (default) | The room goes dark, light rushes out of your fingers, and a black sun with a burning rim opens in deep space. At the end the void is pulled back into your hand |
-| **Gilded Hollow** | An original effect: gold cracks race out from your fingertips, the room falls away like broken porcelain, and you stand inside a vast bowl mended with molten gold |
+Both rows use the same test photo. Hollow Purple has its own sign, below.
 
-> **Unofficial fan project.** Infinite Void is a homage to Satoru Gojo's domain expansion in *Jujutsu Kaisen* by Gege Akutami. It is not affiliated with, or endorsed by, the author, Shueisha or MAPPA. All code, visuals and sounds here were made from scratch: no frames, art or audio from the show. The character and the technique's name belong to their owners.
+| Effect | Sign | What happens |
+|---|---|---|
+| **Infinite Void** (default) | Index and middle finger crossed, the others folded | Lines of light rush out of your fingers, the picture goes white, and a black hole with a pale rainbow ring opens in deep space. White paint tears across it and brings the room back |
+| **Hollow Purple** | Index and little finger up, the two middle fingers folded | A red sphere, then a blue one. They circle your hand, merge into purple, and the blast swallows the camera |
+| **Gilded Hollow** | Pick it in the panel, then cross your fingers | An original effect: gold cracks race out from your fingertips, the room falls away like broken porcelain, and you stand inside a vast bowl mended with molten gold |
+
+Both signs work at the same time; you do not need to switch.
+
+> **Unofficial fan project.** Infinite Void and Hollow Purple are a homage to Satoru Gojo's techniques in *Jujutsu Kaisen* by Gege Akutami. It is not affiliated with, or endorsed by, the author, Shueisha or MAPPA. All code, visuals and sounds here were made from scratch: no frames, art or audio from the show. The character and the techniques' names belong to their owners.
 
 > **Light warning.** Effects contain a bright pulse and fast moving light. Turn on **Reduced flash** if you, or anyone in your call, is sensitive to light.
 
@@ -21,7 +26,7 @@ The video stays on your computer. The hand-tracking library tries to send usage 
 2. Download this project (green **Code** button, **Download ZIP**) and unzip it.
 3. Double-click `start.cmd`. Your browser opens the app.
 4. Click **Start camera** and allow the camera.
-5. Cross your fingers, ring and little finger folded, and hold for a third of a second. Or press **Space**.
+5. Make one of the signs above and hold it for a third of a second. Or pick an effect and press **Space**.
 
 On Mac or Linux, run `node server.mjs` and open http://localhost:4173.
 
@@ -75,11 +80,13 @@ Keep the clean window open and not minimised. You can add settings to the addres
 | Crossed fingers in sign-language photos (letter R) | 22 of 28. The model found no hand in 4 |
 | Other hands wrongly accepted (V, U, open palm, fist, pointing and 14 more letters) | 0 of 246 |
 | Separate Flickr photos | 1 of 9 crossed; 0 of 8 wrong. Hands behind backs, close-ups and dark shots are missed |
-| Same hands tilted up to 60 degrees and mirrored | 230 of 280 crossed, 0 of 2,540 wrong (calculated from the detected points) |
+| Same hands tilted up to 60 degrees and mirrored | 230 of 280 crossed, 0 of 2,630 wrong (calculated from the detected points) |
+| Index and little finger up, close-up photos from Wikimedia Commons | 7 of 14. The model found no hand in 5 |
+| Other hands wrongly accepted as that sign, tilted and mirrored too | 0 of 2,820 |
 | Speed at 1280 x 720, RTX 3060 Ti, Chrome through Direct3D 11 | Keeps up with a 25 fps test video. About 15 ms a frame, most of it the person mask |
-| Flashes a second, over a quarter of the picture (limit is 3) | Infinite Void: 3, or 2 with Reduced flash. Gilded Hollow: 2 |
+| Flashes a second, over a quarter of the picture (limit is 3) | Infinite Void: 1. Hollow Purple: 2. Gilded Hollow: 2 |
 
-The thresholds were tuned on the sign-language photos, so only the Flickr row is an independent check. Not tested: a real webcam, OBS itself, weaker computers.
+The thresholds were tuned on the sign-language and Wikimedia photos, so only the Flickr row is an independent check. Not tested: a real webcam, OBS itself, weaker computers.
 
 ## Add a sign or an effect
 

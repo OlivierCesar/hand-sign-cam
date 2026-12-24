@@ -25,6 +25,8 @@ export class Tracker {
   }
 
   detectHands(src, now, w, h) {
+    // MediaPipe stops for good if a timestamp does not go up.
+    if (!this.image) now = this.handsAt = Math.max(now, (this.handsAt || 0) + 1);
     const r = this.image ? this.hands.detect(src) : this.hands.detectForVideo(src, now);
     return r.landmarks.map((image, i) => ({ image, world: r.worldLandmarks[i], side: r.handedness[i]?.[0]?.categoryName, w, h }));
   }
@@ -39,6 +41,7 @@ export class Tracker {
       for (let i = 0; i < f.length; i++) this.buf[i] = 255 * (1 - f[i]);
       out = { data: this.buf, w: m.width, h: m.height };
     };
+    if (!this.image) now = this.segAt = Math.max(now, (this.segAt || 0) + 1);
     if (this.image) this.seg.segment(src, read); else this.seg.segmentForVideo(src, now, read);
     return out;
   }

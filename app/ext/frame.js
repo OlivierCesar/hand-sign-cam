@@ -4,7 +4,7 @@ const pick = s => effects.find(x => x.id === s.effect) || effects[0];
 addEventListener('message', async e => {
   const port = e.ports[0]; if (e.data !== 'port' || !port) return;
   const s = await chrome.storage.local.get(), canvas = new OffscreenCanvas(1280, 720); let eng;
-  try { tracker ||= Tracker.create(); eng = new Engine(canvas, { effect: pick(s), tracker: await tracker, settings: { ...s.settings, mirror: false } }); } catch (err) { console.error(err); return; }
+  try { tracker ||= Tracker.create(); eng = new Engine(canvas, { effect: pick(s), effects, tracker: await tracker, settings: { ...s.settings, mirror: false } }); } catch (err) { console.error(err); return; }
   engines.add(eng); let last = 0;
   port.onmessage = ({ data }) => {
     const now = Math.max(last + 1, performance.now()); last = now;
