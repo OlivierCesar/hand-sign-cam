@@ -30,7 +30,7 @@ export class Engine {
     c.plain(); c.gl.finish(); c.resetMask();
   }
   get playing() { return this.t0 !== null; }
-  stop() { this.t0 = null; this.run = null; this.tips = null; this.face = null; this.emit('phase', 'idle'); }
+  stop() { if (this.playing) this.film?.rewind?.(); this.t0 = null; this.run = null; this.tips = null; this.face = null; this.emit('phase', 'idle'); }
   // at: optional {x, y} in the output picture, 0..1, y down
   trigger(at, now = this.last || performance.now(), slot = this.slots[0]) {
     if (this.playing) return false;
@@ -77,7 +77,8 @@ export class Engine {
     if (!F.v) F.v = v; else { const move = Math.hypot(v[17] - F.v[17], v[18] - F.v[18]) / v[19], k = Math.min(1, 0.45 + move * 8); F.v = F.v.map((x, i) => x + (v[i] - x) * k); }
   }
   // Call this when nobody is in view: the picture becomes the photo of the empty room.
-  saveRoom() { if (this.playing || !this.last) return false; this.c.save(); return true; }
+  // A new photo takes the place of the room video (film: { at(seconds) -> { src, w, h } or null, rewind() }).
+  saveRoom() { if (this.playing || !this.last) return false; this.c.save(); this.film = null; return true; }
   // While an effect that stays on the hand plays: follow the hand nearest to where it was.
   follow(src, now, w, h) {
     let near = null, far = 0.3; for (const hand of this.tracker.detectHands(src, now, w, h)) { const p = this.c.toOutput(this.live.sign.anchor(hand), this.settings.mirror), d = Math.hypot(p.x - this.hand.x, p.y - this.hand.y); if (d < far) { far = d; near = p; } }
@@ -103,6 +104,7 @@ export class Engine {
         if (tl.follow && this.tracker && s.sign && this.n % 2 === 0 && now !== this.t0) { if (this.tips) this.assign(this.tracker.detectHands(src, now, sw, sh), now); else if (!this.run) this.follow(src, now, sw, sh); }
         if (tl.awake > 0 && this.tracker && (this.n % 2 || !this.face)) this.look2(src, now);
         if (this.face) this.face.sure += (this.face.goal - this.face.sure) * (1 - Math.exp(-dt * 6));
+        if (this.live.effect.needsRoom) c.setFilm(this.film?.at(t) || null, s.mirror);
         e = clock();
         c.effect(this.live.fx, { tl, t, time, hand: this.hand, quality: q, intensity: s.intensity, face: this.face?.v ? this.face : null });
       }

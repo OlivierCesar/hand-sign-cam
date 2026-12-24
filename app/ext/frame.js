@@ -1,4 +1,4 @@
-import { Tracker } from '../src/tracker.js'; import { Engine } from '../src/engine.js'; import { effects } from '../src/effects/index.js'; import { Sound } from '../src/sound.js'; import * as voice from '../src/voice.js';
+import { Tracker } from '../src/tracker.js'; import { Engine } from '../src/engine.js'; import { effects } from '../src/effects/index.js'; import { Sound } from '../src/sound.js'; import * as voice from '../src/voice.js'; import { RoomVideo } from '../src/room.js';
 let tracker, owner = null, tap = null, mic = false; const engines = new Set(), snd = self.snd = new Sound(effects);
 const pick = s => effects.find(x => x.id === s.effect) || effects[0];
 const wake = () => { if (snd.on && !snd.running) snd.ready(); if (mic && snd.ctx && !tap) listen(); };
@@ -17,6 +17,7 @@ addEventListener('message', async e => {
   // A meeting can open the camera twice (preview and call). Only one of them may make sound at a time.
   const mine = () => owner?.eng === eng, taken = () => owner && !mine() && owner.eng.playing && performance.now() - owner.eng.last < 1000;
   eng.on('start', x => { if (taken()) return; owner = { eng, port }; snd.start(x); }); eng.on('phase', p => { if (mine()) snd.phase(p, eng); }); eng.talk = () => mine() && snd.on && snd.running ? voice.talk() : 0;
+  { const film = new RoomVideo(); film.load().then(ok => { if (ok) eng.film = film; }).catch(console.error); } // one each: preview and call may play at different times
   engines.add(eng); let last = 0, n = 0, told = 0, frames = 0;
   port.onmessage = ({ data }) => {
     const now = Math.max(last + 1, performance.now()); last = now; if (n++ % 30 === 0) wake();

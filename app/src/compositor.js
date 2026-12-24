@@ -52,7 +52,7 @@ export class Compositor {
     };
     this.t = {
       video: target(gl, w, h, { hdr: false, mips: true }), mask: target(gl, w, h, { hdr: false, mips: true }), scene: target(gl, w, h),
-      plate: target(gl, w / 2, h / 2, { mips: true }), room: target(gl, w / 2, h / 2), empty: target(gl, w, h), mem0: target(gl, w, h, { hdr: false }), mem1: target(gl, w, h, { hdr: false }), photo: target(gl, w, h, { hdr: false }), video2: target(gl, w, h, { hdr: false, mips: true }), mask2: target(gl, w, h, { hdr: false, mips: true }), m0: target(gl, 256, 256), m1: target(gl, 256, 256), s0: pair(), s1: pair(),
+      plate: target(gl, w / 2, h / 2, { mips: true }), room: target(gl, w / 2, h / 2), empty: target(gl, w, h), mem0: target(gl, w, h, { hdr: false }), mem1: target(gl, w, h, { hdr: false }), photo: target(gl, w, h, { hdr: false }), film: target(gl, w, h, { hdr: false }), video2: target(gl, w, h, { hdr: false, mips: true }), mask2: target(gl, w, h, { hdr: false, mips: true }), m0: target(gl, 256, 256), m1: target(gl, 256, 256), s0: pair(), s1: pair(),
     };
     this.both = { fbo: gl.createFramebuffer(), w, h }; gl.bindFramebuffer(gl.FRAMEBUFFER, this.both.fbo);
     [this.t.video2, this.t.mask2].forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x.tex, 0)); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
@@ -82,6 +82,13 @@ export class Compositor {
   }
   // A photo of the room with nobody in it. While it exists, vanish effects switch the whole picture to it.
   save() { this.begin(); this.pass(this.t.photo, this.p.copy, { uTex: this.t.video }); this.saved = true; }
+  // One frame of the room video, fitted like the camera. While it plays it stands in for the photo. null: no video.
+  setFilm(f, mirror) {
+    this.filmOn = !!f; if (!f) return; const gl = this.gl;
+    if (!this.filmTex || this.filmTex.w !== f.w || this.filmTex.h !== f.h) { if (this.filmTex) gl.deleteTexture(this.filmTex.tex); this.filmTex = texture(gl, f.w, f.h, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE); }
+    gl.bindTexture(gl.TEXTURE_2D, this.filmTex.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, f.src);
+    const a = f.w / f.h, b = this.w / this.h; this.begin(); this.pass(this.t.film, this.p.fit, { uTex: this.filmTex, uCrop: a > b ? [b / a, 1] : [1, a / b], uMirror: mirror ? 1 : 0 });
+  }
   // Learn the room from the current picture, around the person.
   learn() { this.begin(); const T = this.t; this.pass(T.mem1, this.p.learn, { uOld: T.mem0, uVideo: T.video, uSoft: T.m0, uAspect: this.w / this.h }); [T.mem0, T.mem1] = [T.mem1, T.mem0]; }
   forget() { const gl = this.gl; this.saved = false; for (const t of [this.t.mem0, this.t.mem1]) { bind(gl, t); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } }
@@ -94,14 +101,14 @@ export class Compositor {
     blur(); this.pass(T.s1, P.solve, { uA: T.s0.t[0], uB: T.s0.t[1] }); [T.s0, T.s1] = [T.s1, T.s0]; blur();
     this.pass(T.mask, P.apply, { uAB: T.s0.t[0], uVideo: T.video, uMask: T.m0 }); mipmap(gl, T.mask);
     this.pass(T.plate, P.plate1, { uVideo: T.video, uMask: T.mask }); mipmap(gl, T.plate);
-    if (room) { this.pass(T.room, P.plate2, { uTex: T.plate, uPx: [1 / T.plate.w, 1 / T.plate.h] }); this.pass(T.empty, P.empty, { uMem: this.saved ? T.photo : T.mem0, uFill: T.room }); }
+    if (room) { this.pass(T.room, P.plate2, { uTex: T.plate, uPx: [1 / T.plate.w, 1 / T.plate.h] }); this.pass(T.empty, P.empty, { uMem: this.filmOn ? T.film : this.saved ? T.photo : T.mem0, uFill: T.room }); }
   }
   // face: { v: numbers from readFace, sure: 0..1 } or null. tl.awake: 0..1, how far the person has changed; tl.eyes: light from the eyes.
   effect(fx, { tl, t, time, hand, quality, intensity, face }) {
     const gl = this.gl, T = this.t, P = this.p, k = tl.awake || 0; this.refine(tl.snap); let video = T.video, mask = T.mask;
     const v = face?.v || new Array(20).fill(0), who = { uAspect: this.w / this.h, uTime: time % 1000, uL: v.slice(0, 4), uLb: v.slice(4, 8), uR: v.slice(8, 12), uRb: v.slice(12, 16), uIris: v[16] };
     if (k > 0) { this.pass(this.both, P.person, { ...who, uVideo: video, uMask: mask, uSoft: T.m0, uK: k, uHead: [v[17], v[18], v[19], face?.sure || 0] }); video = T.video2; mask = T.mask2; mipmap(gl, video); mipmap(gl, mask); }
-    fx.render({ gl, w: this.w, h: this.h, aspect: this.w / this.h, quality, t, time, tl, hand, intensity, video, mask, room: T.empty, full: !!this.saved, body: this.body, out: T.scene });
+    fx.render({ gl, w: this.w, h: this.h, aspect: this.w / this.h, quality, t, time, tl, hand, intensity, video, mask, room: T.empty, full: !!(this.filmOn || this.saved), body: this.body, out: T.scene });
     this.begin(); const eyes = (tl.eyes ?? k) * (face?.sure || 0);
     if (eyes > 0) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); this.pass(T.scene, P.glow, { ...who, uK: eyes }); gl.disable(gl.BLEND); }
     let src = T.scene;

@@ -41,6 +41,8 @@ On Mac or Linux, run `node server.mjs` and open http://localhost:4173.
 
 **Save empty room.** Do this once before Crow Clone and Substitution: press **Save empty room**, step out of view and wait 5 seconds. When you vanish, the picture switches to that photo, the effect plays on top, and your live camera returns at the end. Do it again if you move the camera or the light changes. The photo stays in memory and is gone when you close the page. Without a photo, the app remembers the parts of the room it has seen as you move and guesses the rest, which looks blurry.
 
+**Room video.** Instead of a photo, a video of your room can play while you are gone, for example with someone walking in to look for you. Film it with the same camera in the same place, starting with the room empty. Pick it under **Room video** (it stays in your browser), or save it as `app/room/room.mp4` (ignored by git), which the extension uses too. It plays without sound, from the moment the effect starts. The effects run for about 14 seconds at the normal duration; after that the last frame stays. **Save empty room** switches back to a photo until you reload.
+
 ## Use it in a call
 
 ### Way 1: OBS (desktop apps and browsers)

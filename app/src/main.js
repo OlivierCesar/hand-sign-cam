@@ -1,4 +1,4 @@
-import { Tracker } from './tracker.js'; import { Engine, DEFAULTS } from './engine.js'; import { effects } from './effects/index.js'; import { tiles } from './tiles.js'; import { Sound } from './sound.js'; import * as voice from './voice.js';
+import { Tracker } from './tracker.js'; import { Engine, DEFAULTS } from './engine.js'; import { effects } from './effects/index.js'; import { tiles } from './tiles.js'; import { Sound } from './sound.js'; import * as voice from './voice.js'; import * as room from './room.js';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), KEY = 'hand-sign-cam';
 const saved = JSON.parse(localStorage.getItem(KEY) || '{}'), calmDefault = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const S = { ...DEFAULTS, calm: calmDefault, sound: true, effect: effects[0].id, camera: '', ...saved }, save = () => localStorage.setItem(KEY, JSON.stringify(S));
@@ -14,6 +14,11 @@ function describe() { $('about').textContent = current().about || ''; }
 const snd = new Sound(effects, { on: S.sound, onError: status });
 const SLOTS = [['infinite-void', 'clipVoid'], ['hollow-purple', 'clip']]; // one voice clip per effect: effect, field
 async function showClip([id, el]) { const f = await voice.clip(id).catch(() => null); $(el + 'Name').textContent = f ? f.name : await voice.mine(id) ? 'Your voice folder' : 'None'; $(el + 'Off').hidden = !f; }
+const film = new room.RoomVideo();
+async function loadRoom() {
+  try { const ok = await film.load(); if (eng) eng.film = ok ? film : null; } catch (e) { await room.pick(null); status(e.message + ' Pick another.'); }
+  const f = await room.picked(); $('roomVideoName').textContent = f ? f.name : film.ready ? 'Your room folder' : 'None'; $('roomVideoOff').hidden = !f;
+}
 async function openCamera() {
   stream?.getTracks().forEach(t => t.stop());
   const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
@@ -40,7 +45,7 @@ async function start() {
   try {
     if (!navigator.mediaDevices) throw new Error('Open this page at http://localhost, not as a file.');
     await openCamera(); const tracker = await Tracker.create();
-    eng = new Engine($('view'), { effect: current(), effects, tracker, settings: S }); eng.settings = S; eng.talk = voice.talk; window.engine = eng;
+    eng = new Engine($('view'), { effect: current(), effects, tracker, settings: S }); eng.settings = S; eng.talk = voice.talk; window.engine = eng; if (film.ready) eng.film = film;
     eng.on('start', x => snd.start(x)); eng.on('phase', p => { snd.phase(p, eng); window.said = snd.said; if (p === 'red') status('Raise your other index finger'); else if (p === 'hold') status('Bring your index fingers together'); else if (p !== 'idle') status(p[0].toUpperCase() + p.slice(1)); });
     describe(); $('intro').hidden = true; $('panel').hidden = false; if (q.get('clean') === '1') clean(true); loop();
   } catch (e) {
@@ -63,8 +68,11 @@ for (const slot of SLOTS) {
   $(el + 'Off').onclick = async () => { await voice.setClip(id, null); showClip(slot); };
   showClip(slot);
 }
- // Five seconds to walk out of the picture, then remember the room.
-$('room').onclick = () => { let n = 5; $('room').disabled = true; const tick = () => { if (n) { $('room').textContent = `Step out of view: ${n--}`; setTimeout(tick, 1000); return; } const ok = eng?.saveRoom(); $('room').textContent = ok ? 'Room saved' : 'An effect was playing. Try again'; setTimeout(() => { $('room').textContent = 'Save empty room'; $('room').disabled = false; }, 2500); }; tick(); };
+$('roomVideo').onchange = async () => { const f = $('roomVideo').files[0]; if (!f) return; await room.pick(f); $('roomVideo').value = ''; loadRoom(); };
+$('roomVideoOff').onclick = async () => { await room.pick(null); loadRoom(); };
+loadRoom();
+// Five seconds to walk out of the picture, then remember the room.
+$('room').onclick = () => { let n = 5; $('room').disabled = true; const tick = () => { if (n) { $('room').textContent = `Step out of view: ${n--}`; setTimeout(tick, 1000); return; } const ok = eng?.saveRoom(); if (ok) $('roomVideoName').textContent = 'Off, using the photo'; $('room').textContent = ok ? 'Room saved' : 'An effect was playing. Try again'; setTimeout(() => { $('room').textContent = 'Save empty room'; $('room').disabled = false; }, 2500); }; tick(); };
 $('fire').onclick = fire; $('start').onclick = start; $('clean').onclick = () => clean(true);
 addEventListener('keydown', e => { if (!eng || e.repeat || e.target.matches('input[type=range],select')) return; if (e.code === 'Space') { e.preventDefault(); fire(); } else if (e.key === 'Escape') { eng.stop(); snd.stop(); clean(false); } else if (e.key === 'h' || e.key === 'H') clean(!document.body.classList.contains('clean')); });
 show(); if (q.get('clean') === '1') start(); // OBS mode: no clicks needed
