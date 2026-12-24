@@ -90,7 +90,7 @@ export class Engine {
     }
     const d = clock(); let q = LEVELS[s.quality === 'auto' ? this.level : +s.quality], tl = null, e = d;
     if (this.playing) {
-      const t = (now - this.t0) / 1000, dt = Math.min(0.1, (now - (this.prev || now)) / 1000); if (this.tips) this.glide(dt, now);
+      const t = (now - this.t0) / 1000, dt = Math.min(0.4, (now - (this.prev || now)) / 1000); if (this.tips) this.glide(dt, now);
       tl = this.run ? this.run.step(now === this.t0 ? 0 : dt, this.tips, { ...s, talk: this.talk?.() || 0 }) : this.live.effect.timeline(t, s);
       if (tl.phase === 'done') { this.finished = this.phase === 'after'; this.stop(); this.finished = false; tl = null; for (const x of this.slots) x.hold.update(0, now); }
       else {

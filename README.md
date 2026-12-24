@@ -60,7 +60,8 @@ Keep the clean window open and not minimised. You can add settings to the addres
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and choose the `app` folder.
 3. Click the extension icon and turn on **Use in meetings**. It is off until you do.
-4. Reload the meeting tab. The effect engine needs about 6 to 9 seconds; until then people see your normal camera.
+4. **Sound** plays on your computer. **Let the call hear it** also adds it to your microphone; it is off until you turn it on. Turn off noise cancellation in the meeting, or it may remove the sound.
+5. Reload the meeting tab. The effect engine needs about 6 to 9 seconds; until then people see your normal camera.
 
 **Tested on a local test page only, not in a real Meet, Teams or Zoom call.** If a site changes how it opens the camera, use Way 1.
 
