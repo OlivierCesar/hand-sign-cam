@@ -1,6 +1,6 @@
 // Real detections, plus tilted and mirrored copies, through the shipped classifier.
 import test from 'node:test'; import assert from 'node:assert'; import fs from 'node:fs';
-import { score } from '../app/src/signs/crossed-fingers.js'; import { score as horns } from '../app/src/signs/horns.js'; import { HoldTrigger } from '../app/src/signs/hold.js';
+import { score } from '../app/src/signs/crossed-fingers.js'; import { score as point } from '../app/src/signs/two-index.js'; import { HoldTrigger } from '../app/src/signs/hold.js';
 const data = JSON.parse(fs.readFileSync(new URL('landmarks.json', import.meta.url)));
 const pt = a => a.map(([x, y, z]) => ({ x, y, z }));
 // Turn in the image plane and mirror, in pixels, the same way for both views.
@@ -23,11 +23,12 @@ test('tilt and mirror', () => {
   console.log(`tilt and mirror: ${tp}/${P.length * n} true positives, ${fp}/${N.length * n} false positives`);
   assert.equal(fp, 0); assert.equal(tp, count(P) * n, 'result must not depend on tilt or mirroring');
 });
-test('horns: index and little finger up', () => {
-  const hit = (d, deg = 0, flip = false) => d.hands.some(h => horns(change(h, deg, flip)) >= .5), P = data.filter(d => d.sign === 'horns'), seen = P.filter(d => d.hands.length), N = data.filter(d => d.sign !== 'horns' && d.hands.length);
-  const tp = P.filter(d => hit(d)).length; let fp = 0, tilted = 0; for (const deg of [-60, -30, 0, 30, 60]) for (const flip of [false, true]) { fp += N.filter(d => hit(d, deg, flip)).length; tilted += P.filter(d => hit(d, deg, flip)).length; }
-  console.log(`horns: ${tp}/${P.length} close-up photos (${seen.length} where the model found a hand); false positives ${fp}/${N.length * 10} with tilt and mirror`);
-  assert.equal(fp, 0); assert.ok(tp / seen.length >= .75); assert.equal(tilted, tp * 10);
+test('one index finger up (the sign needs two such hands)', () => {
+  // D is an index finger up. L is left out: index up with the thumb out is allowed.
+  const hit = (d, deg = 0, flip = false) => d.hands.some(h => point(change(h, deg, flip)) >= .5), P = data.filter(d => d.sign === 'D'), seen = P.filter(d => d.hands.length), N = data.filter(d => !['D', 'L'].includes(d.sign) && d.hands.length);
+  const tp = P.filter(d => hit(d)).length, wrong = {}; let fp = 0, tilted = 0; for (const deg of [-60, -30, 0, 30, 60]) for (const flip of [false, true]) { for (const d of N) if (hit(d, deg, flip)) { fp++; wrong[d.sign] = (wrong[d.sign] || 0) + 1; } tilted += P.filter(d => hit(d, deg, flip)).length; }
+  console.log(`index up: ${tp}/${P.length} photos (${seen.length} where the model found a hand); wrongly accepted ${fp}/${N.length * 10} with tilt and mirror`, wrong);
+  assert.ok(fp / (N.length * 10) < .02); assert.ok(tp / seen.length >= .75); assert.equal(tilted, tp * 10);
 });
 test('hold trigger', () => {
   const run = f => { const t = new HoldTrigger(); const at = []; for (let ms = 0; ms < 6000; ms += 33) if (t.update(f(ms), ms).fired) at.push(ms); return at; };

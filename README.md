@@ -4,15 +4,15 @@ Make a hand sign in front of your webcam: open **Infinite Void** behind you, or 
 
 ![Top: three moments of Infinite Void behind a hand. Bottom: three moments of Hollow Purple](docs/demo.jpg)
 
-Both rows use the same test photo. Hollow Purple has its own sign, below.
+Hand photos with the effects added. With a face in view, the hair and eyes change too.
 
 | Effect | Sign | What happens |
 |---|---|---|
 | **Infinite Void** (default) | Index and middle finger crossed, the others folded | Lines of light rush out of your fingers, the picture goes white, and a black hole with a pale rainbow ring opens in deep space. White paint tears across it and brings the room back |
-| **Hollow Purple** | Index and little finger up, the two middle fingers folded | A red sphere, then a blue one. They circle your hand, merge into purple, and the blast swallows the camera |
+| **Hollow Purple** | Both index fingers up, one on each hand, other fingers folded | Red lights up on your right index, blue on your left. Touch your fingers together and they merge into purple. It stays on your right index, then leaves as a beam that takes over the picture |
 | **Gilded Hollow** | Pick it in the panel, then cross your fingers | An original effect: gold cracks race out from your fingertips, the room falls away like broken porcelain, and you stand inside a vast bowl mended with molten gold |
 
-Both signs work at the same time; you do not need to switch.
+Both signs work at the same time; you do not need to switch. During Infinite Void and Hollow Purple your hair turns white and floats a little, and your eyes glow blue.
 
 > **Unofficial fan project.** Infinite Void and Hollow Purple are a homage to Satoru Gojo's techniques in *Jujutsu Kaisen* by Gege Akutami. It is not affiliated with, or endorsed by, the author, Shueisha or MAPPA. All code, visuals and sounds here were made from scratch: no frames, art or audio from the show. The character and the techniques' names belong to their owners.
 
@@ -35,6 +35,8 @@ On Mac or Linux, run `node server.mjs` and open http://localhost:4173.
 | Space | Play now |
 | Esc | Stop, and show the controls |
 | H | Hide or show the controls |
+
+**Voice.** With **Sound** on, a voice installed on your computer says the line for Hollow Purple. To use another one, pick an audio file under **Purple voice**. It stays in your browser. This project contains no audio from the show; only add clips you have the right to use.
 
 ## Use it in a call
 
@@ -81,17 +83,17 @@ Keep the clean window open and not minimised. You can add settings to the addres
 | Other hands wrongly accepted (V, U, open palm, fist, pointing and 14 more letters) | 0 of 246 |
 | Separate Flickr photos | 1 of 9 crossed; 0 of 8 wrong. Hands behind backs, close-ups and dark shots are missed |
 | Same hands tilted up to 60 degrees and mirrored | 230 of 280 crossed, 0 of 2,630 wrong (calculated from the detected points) |
-| Index and little finger up, close-up photos from Wikimedia Commons | 7 of 14. The model found no hand in 5 |
-| Other hands wrongly accepted as that sign, tilted and mirrored too | 0 of 2,820 |
+| One index finger up (letter D). Hollow Purple needs two such hands | 19 of 26. The model found no hand in 5 |
+| Other hands wrongly accepted as an index finger, tilted and mirrored too | 40 of 2,580, mostly a hooked index finger |
 | Speed at 1280 x 720, RTX 3060 Ti, Chrome through Direct3D 11 | Keeps up with a 25 fps test video. About 15 ms a frame, most of it the person mask |
-| Flashes a second, over a quarter of the picture (limit is 3) | Infinite Void: 1. Hollow Purple: 2. Gilded Hollow: 2 |
+| Flashes a second, over a quarter of the picture (limit is 3) | 2 or fewer for every effect, also with Reduced flash |
 
-The thresholds were tuned on the sign-language and Wikimedia photos, so only the Flickr row is an independent check. Not tested: a real webcam, OBS itself, weaker computers.
+The thresholds were tuned on the sign-language photos, so only the Flickr row is an independent check. The two-hand sign was tested on a video made from photos. Not tested: a real webcam, OBS itself, weaker computers.
 
 ## Add a sign or an effect
 
 - A sign is a file in `app/src/signs`: `id`, `label`, `score(hand)` from 0 to 1, `anchor(hand)`.
-- An effect is a module in `app/src/effects`: names, a `timeline`, a WebGL2 `render`, and optional `sound`. Copy `gilded` and add yours to `index.js`. The first in the list is the default.
+- An effect is a module in `app/src/effects`: names, a `timeline`, a WebGL2 `render`, optional `sound`, and optional `drive` when the hands lead it (see `hollow-purple.js`). Copy `gilded` and add yours to `index.js`. The first in the list is the default.
 - Preview without a webcam: `node dev/shots.mjs test/assets/hand.jpg out/hand infinite-void 0.52,0.12 0.4,0.8,1.15,5`
 
 Tests: `npm install`, then `npm test`.

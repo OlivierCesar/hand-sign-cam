@@ -1,7 +1,7 @@
-import { Tracker } from './tracker.js'; import { Engine, DEFAULTS } from './engine.js'; import { effects } from './effects/index.js';
+import { Tracker } from './tracker.js'; import { Engine, DEFAULTS } from './engine.js'; import { effects } from './effects/index.js'; import * as voice from './voice.js';
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), KEY = 'hand-sign-cam';
 const saved = JSON.parse(localStorage.getItem(KEY) || '{}'), calmDefault = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const S = { ...DEFAULTS, calm: calmDefault, sound: false, effect: effects[0].id, camera: '', ...saved }, save = () => localStorage.setItem(KEY, JSON.stringify(S));
+const S = { ...DEFAULTS, calm: calmDefault, sound: true, effect: effects[0].id, camera: '', ...saved }, save = () => localStorage.setItem(KEY, JSON.stringify(S));
 for (const k of ['effect', 'camera', 'quality']) if (q.has(k)) S[k] = q.get(k);
 for (const k of ['calm', 'mirror', 'sound', 'sign']) if (q.has(k)) S[k] = q.get(k) === '1';
 for (const k of ['intensity', 'hold']) if (q.has(k) && isFinite(+q.get(k))) S[k] = +q.get(k);
@@ -11,8 +11,10 @@ let eng, audio, playing, stream; const current = () => effects.find(e => e.id ==
 const clean = on => document.body.classList.toggle('clean', on);
 const status = t => { $('status').textContent = t; };
 function describe() { $('about').textContent = current().about || ''; if (eng) $('signName').replaceChildren(...eng.slots.map(x => { const d = document.createElement('div'); d.textContent = `${x.sign.label}: ${x.effect.label}`; return d; })); }
-function playSound({ effect, tl }) { playing?.stop(); playing = null; if (!S.sound || !effect.sound) return; audio ||= new AudioContext(); audio.resume(); const g = audio.createGain(); g.gain.value = 0.5; g.connect(audio.destination); playing = effect.sound(audio, g, tl); }
+function playSound({ effect, tl }) { playing?.stop(); playing = null; voice.hush(); if (!S.sound || !effect.sound) return; readySound(); const g = audio.createGain(); g.gain.value = 0.5; g.connect(audio.destination); playing = effect.sound(audio, g, tl); }
 
+function readySound() { if (!audio) { audio = new AudioContext(); for (const e of effects) e.preload?.(audio); voice.load(audio).catch(() => status('That voice clip could not be read. Pick another.')); speechSynthesis.getVoices(); } audio.resume(); }
+async function showClip() { const f = await voice.clip().catch(() => null); $('clipName').textContent = f ? f.name : 'Computer voice'; $('clipOff').hidden = !f; }
 async function openCamera() {
   stream?.getTracks().forEach(t => t.stop());
   const size = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
@@ -35,11 +37,12 @@ const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMes
 
 async function start() {
   $('start').disabled = true; $('start').textContent = 'Starting'; $('err').textContent = '';
+  if (S.sound) readySound();
   try {
     if (!navigator.mediaDevices) throw new Error('Open this page at http://localhost, not as a file.');
     await openCamera(); const tracker = await Tracker.create();
     eng = new Engine($('view'), { effect: current(), effects, tracker, settings: S }); eng.settings = S; window.engine = eng;
-    eng.on('start', playSound); eng.on('phase', p => { if (p !== 'idle') status(p[0].toUpperCase() + p.slice(1)); });
+    eng.on('start', playSound); eng.on('phase', p => { if (p === 'idle') voice.hush(); playing?.phase?.(p); if (p === 'purple' && S.sound && audio) { const g = audio.createGain(); g.gain.value = 1.1; g.connect(audio.destination); window.said = voice.speak(audio, g); } if (p === 'hold') status('Bring your index fingers together'); else if (p !== 'idle') status(p[0].toUpperCase() + p.slice(1)); });
     describe(); $('intro').hidden = true; $('panel').hidden = false; if (q.get('clean') === '1') clean(true); loop();
   } catch (e) {
     const known = { NotAllowedError: 'The camera is blocked. Allow it from the icon in the address bar, then try again.', NotFoundError: 'No camera found. Plug one in, then try again.', NotReadableError: 'Another app is using the camera. Close it, then try again.' };
@@ -48,13 +51,15 @@ async function start() {
 }
 for (const e of effects) $('effect').add(new Option(e.label, e.id));
 const show = () => { for (const k of ['effect', 'quality', 'intensity', 'hold']) $(k).value = S[k]; for (const k of ['sign', 'mirror', 'calm', 'sound']) $(k).checked = S[k]; $('calm0').checked = S.calm; $('intensityOut').textContent = Math.round(S.intensity * 100) + '%'; $('holdOut').textContent = S.hold + ' s'; describe(); };
-for (const k of ['sign', 'mirror', 'calm', 'sound']) $(k).onchange = () => { S[k] = $(k).checked; if (k === 'sound' && !S.sound) playing?.stop(); save(); show(); };
+for (const k of ['sign', 'mirror', 'calm', 'sound']) $(k).onchange = () => { S[k] = $(k).checked; if (k === 'sound') { if (S.sound) readySound(); else { playing?.stop(); voice.hush(); } } save(); show(); };
 $('calm0').onchange = () => { S.calm = $('calm0').checked; save(); show(); };
 for (const k of ['intensity', 'hold']) $(k).oninput = () => { S[k] = +$(k).value; save(); show(); };
 $('quality').onchange = () => { S.quality = $('quality').value; save(); };
 $('effect').onchange = () => { S.effect = $('effect').value; playing?.stop(); eng.setEffect(current()); save(); show(); };
 $('camera').onchange = async () => { S.camera = $('camera').value; save(); try { await openCamera(); } catch (e) { status('That camera did not open. Pick another.'); } };
 const fire = () => eng?.trigger(eng.handsSeen ? null : { x: 0.5, y: 0.45 });
-$('fire').onclick = fire; $('start').onclick = start; $('clean').onclick = () => clean(true);
+$('clip').onchange = async () => { const f = $('clip').files[0]; if (!f) return; try { readySound(); await voice.setClip(f); await voice.load(audio); } catch { await voice.setClip(null); status('That voice clip could not be read. Pick another.'); } $('clip').value = ''; showClip(); };
+$('clipOff').onclick = async () => { await voice.setClip(null); if (audio) await voice.load(audio); showClip(); };
+showClip(); $('fire').onclick = fire; $('start').onclick = start; $('clean').onclick = () => clean(true);
 addEventListener('keydown', e => { if (!eng || e.repeat || e.target.matches('input[type=range],select')) return; if (e.code === 'Space') { e.preventDefault(); fire(); } else if (e.key === 'Escape') { eng.stop(); playing?.stop(); clean(false); } else if (e.key === 'h' || e.key === 'H') clean(!document.body.classList.contains('clean')); });
 show(); if (q.get('clean') === '1') start(); // OBS mode: no clicks needed

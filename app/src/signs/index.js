@@ -1,4 +1,4 @@
-// Register signs here. A sign module exports: id, label, score(hand) -> 0..1, anchor(hand) -> {x,y}.
+// Register signs here. A sign module exports: id, label, score(hand) -> 0..1, anchor(hand) -> {x,y}, optional pair (two hands).
 import * as crossedFingers from './crossed-fingers.js';
-import * as horns from './horns.js';
-export const signs = [crossedFingers, horns];
+import * as twoIndex from './two-index.js';
+export const signs = [crossedFingers, twoIndex];

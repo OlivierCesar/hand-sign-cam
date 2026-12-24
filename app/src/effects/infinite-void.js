@@ -23,6 +23,7 @@ export function timeline(t, { hold = 8, calm = false } = {}) {
   const inTunnel = t >= a && t < b, inDrift = t >= b && t < c, inVoid = t >= c;
   return {
     phase: t < a ? 'dark' : t < b ? 'tunnel' : t < c ? 'drift' : t < d ? 'void' : t < end ? 'flood' : 'done', end,
+    awake: step(0.1, 1.3, t) * (1 - step(end - 0.5, end, t)), // white hair and blue eyes, see awaken.js
     marks: { rush: a, drift: b, void: c, tear: c + Math.min(2.6, hold * 0.35), collapse: d },
     shot: inTunnel ? 1 : inDrift ? 2 : inVoid ? 3 : 0,
     shotT: inTunnel ? t - a : inDrift ? t - b : inVoid ? t - c : 0,
