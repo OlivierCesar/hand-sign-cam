@@ -17,6 +17,8 @@ export function desk(ctx, out, { level = 1, room = 0.25, echo = 0.17 } = {}) {
     tone(type, f0, f1, at, len, pts) { const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + at; o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); for (const [a, v] of pts) g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0001), t + a); o.connect(g); g.connect(bus); o.start(t); o.stop(t + len + 0.05); nodes.push(o); },
     // Moving air
     air(type, f0, f1, q, at, len, pts, pan = 0) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = t0 + at; s.buffer = buf; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(0.0001, t); for (const [a, v] of pts) g.gain.exponentialRampToValueAtTime(Math.max(v, 0.0001), t + a); s.connect(f); f.connect(g); g.connect(strip(pan, false)); s.start(t, Math.random()); s.stop(t + len + 0.05); nodes.push(s); },
+    // A fist landing
+    punch(at) { this.tone('sine', 190, 46, at, 0.22, [[0.004, 0.9], [0.22, 0.0001]]); this.air('bandpass', 1700, 500, 0.8, at, 0.12, [[0.003, 0.9], [0.12, 0.0001]]); this.air('bandpass', 500, 1500, 1.2, Math.max(0, at - 0.2), 0.2, [[0.18, 0.25], [0.2, 0.0001]]); },
     stop() { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.06); for (const n of nodes) { try { n.stop(ctx.currentTime + 0.3); } catch { /* already ended */ } } },
   };
 }

@@ -13,6 +13,7 @@ export const label = 'Substitution';
 export const about = 'A burst of smoke, and only a log is left where you were.';
 export const sign = 'thumb-pinky';
 export const needsRoom = true;
+export const strike = 0.06; // seconds from the start until it shows
 export const phases = { puff: 2.2, poof: 1.9 }; // "away" lasts for the duration setting
 const SWAP = 0.34, HANG = 0.95, FALL = 0.42, LAND = HANG + FALL, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), step = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 
@@ -60,7 +61,7 @@ export function create(gl) {
     render({ aspect, time, tl, video, mask, room, full, body, out }) {
       if (taken !== tl.snap) {
         const b = body || { x0: 0.28, x1: 0.72, y0: 0.2, y1: 1 }, cx = (b.x0 + b.x1) / 2 * aspect, cy = 1 - (b.y0 + b.y1) / 2, hx = (b.x1 - b.x0) / 2 * aspect, hy = (b.y1 - b.y0) / 2;
-        smoke = [cx, cy, hx * 1.12 + 0.06, hy * 1.10 + 0.06]; if (!taken) { const z = clamp(hy * 2.1, 0.75, 1.15), y = Math.max(1 - b.y1, 0) + 0.27 * z; log = [cx, y, z, clamp(0.60 - y, 0.12, 0.40)]; } taken = tl.snap;
+        smoke = [cx, cy, hx * 1.12 + 0.06, hy * 1.10 + 0.06]; if (tl.snap < 2) { const z = clamp(hy * 2.1, 0.75, 1.15), y = Math.max(1 - b.y1, 0) + 0.27 * z; log = [cx, y, z, clamp(0.60 - y, 0.12, 0.40)]; } taken = tl.snap;
       }
       gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, out.fbo); gl.viewport(0, 0, out.w, out.h);
       use(gl, p, { uCam: video, uMask: mask, uRoom: room, uAspect: aspect, uTime: time % 1000, uGone: tl.gone, uSwap: tl.swap, uFull: full ? 1 : 0, uSmoke: tl.smoke, uSeed: tl.seed, uTurn: tl.turn, uPitch: tl.pitch, uCurl: tl.curl, uBody: smoke, uLog: [log[0], log[1] + tl.drop * log[3], log[2]] }); quad(gl);
@@ -73,6 +74,7 @@ export const preload = ctx => load(ctx, ['puff', 'smoke', 'log']);
 export function sound(ctx, out, tl) {
   const d = desk(ctx, out, { level: 0.8, room: 0.22, echo: 0.13 }), { land, back } = tl.marks;
   const burst = (at, v) => { d.clip('puff', at, 0.75 * v, { rate: 0.92 }); d.clip('smoke', at + 0.02, 0.55 * v, { rate: 0.80 }); d.tone('sine', 150, 42, at, 0.45, [[0.008, 0.75 * v], [0.45, 0.0001]]); d.air('highpass', 3000, 5200, 0.5, at + 0.05, 0.9, [[0.05, 0.13 * v], [0.9, 0.0001]]); };
+  if (tl.hit != null) d.punch(tl.hit);
   burst(0, 1);
   for (let i = 0; i < 3; i++) d.air('bandpass', 380, 900, 1.6, 0.50 + i * 0.17, 0.17, [[0.09, 0.22], [0.17, 0.0001]], i % 2 ? 0.4 : -0.4); // it turns in the air
   d.air('bandpass', 1300, 320, 1.2, land - 0.40, 0.40, [[0.32, 0.38], [0.40, 0.0001]]); // it falls

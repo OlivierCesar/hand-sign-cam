@@ -13,6 +13,7 @@ export const label = 'Crow Clone';
 export const about = 'You burst into a flock of black crows and are gone. Then they come back and become you.';
 export const sign = 'three-up';
 export const needsRoom = true;
+export const strike = 0.28; // seconds from the start until you break up
 export const phases = { scatter: 3.0, back: 3.3 }; // "away" lasts for the duration setting
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), step = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 
@@ -48,7 +49,7 @@ float land(vec2 p){return uBack+1.55+.75*far(p)+.55*(fbm(p*7.)-.5);}`;
 const ROOM_FS = CLOCK + `
 in vec2 vUv; out vec4 o; uniform sampler2D uCam,uMask,uRoom; uniform float uFull,uSwap; vec3 lin(vec3 c){return pow(max(c,0.),vec3(2.2));}
 void main(){ vec2 p=vUv*vec2(uAspect,1.); vec3 cam=lin(texture(uCam,vUv).rgb),room=texture(uRoom,vUv).rgb; float m=texture(uMask,vUv).r,wide=smoothstep(.01,.10,max(textureLod(uMask,vUv,4.).r,textureLod(uMask,vUv,5.5).r));
-  float n=(fbm(p*26.)-.5)*.16,gone,black; if(uRet<.5){float L=leave(p)+n;gone=smoothstep(L-.02,L+.03,uT);black=smoothstep(L-.50,L-.16,uT);}else{float L=land(p)+n;gone=1.-smoothstep(L-.03,L+.02,uT);black=1.-smoothstep(L+.14,L+.46,uT);}
+  float n=(fbm(p*26.)-.5)*.16,gone,black; if(uRet<.5){float L=leave(p)+n;gone=smoothstep(L-.02,L+.03,uT);black=smoothstep(L-.50,L-.16,uT)*smoothstep(.20,.36,uT);}else{float L=land(p)+n;gone=1.-smoothstep(L-.03,L+.02,uT);black=1.-smoothstep(L+.14,L+.46,uT);}
   vec3 bg=mix(cam,room,mix(wide*gone,uSwap,uFull)); o=vec4(mix(bg,mix(cam,vec3(.004,.004,.007),black),m*(1.-gone)*max(uFull,black)),1.); }`;
 
 const CROW_VS = CLOCK + `
@@ -92,6 +93,7 @@ export function sound(ctx, out, tl) {
   const d = desk(ctx, out, { level: 1.05, room: 0.30, echo: 0.19 }), R = Math.random, side = () => R() * 1.7 - 0.85, back = tl.marks.back, gone = tl.marks.away, S = tl.end - back;
   const caw = (at, vol, o = {}) => d.clip('caws', at, vol, { from: CAWS[Math.floor(R() * 8)], len: 0.36, rate: 0.72 + R() * 0.38, pan: side(), ...o });
   // breaking up
+  if (tl.hit != null) d.punch(tl.hit);
   d.air('bandpass', 240, 1500, 0.8, 0, 0.5, [[0.38, 0.40], [0.5, 0.0001]]); d.tone('sine', 105, 34, 0.36, 1.0, [[0.012, 0.50], [1.0, 0.0001]]); d.tone('triangle', 62, 40, 0, 0.45, [[0.36, 0.30], [0.45, 0.0001]]);
   for (let i = 0; i < 20; i++) { const k = i / 20, p = side(); d.clip(i % 3 ? 'wings' : 'takeoff', 0.30 + 1.75 * k + R() * 0.12, 0.62 * (1 - 0.75 * k), { rate: 0.62 + R() * 0.5, pan: p * 0.4, to: p * 1.3, tone: 7500 - 5200 * k, fade: 0.3 }); }
   for (const [t, v] of [[0.40, 0.55], [0.56, 0.35], [0.74, 0.50], [0.92, 0.30], [1.08, 0.38], [1.32, 0.26], [1.60, 0.20], [1.95, 0.12], [2.35, 0.07]]) caw(t, v, { tone: t > 1.2 ? 2600 : undefined });

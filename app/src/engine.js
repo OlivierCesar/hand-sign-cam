@@ -35,10 +35,20 @@ export class Engine {
   trigger(at, now = this.last || performance.now(), slot = this.slots[0]) {
     if (this.playing) return false;
     if (at) this.hand = { x: at.x, y: at.y };
+    // A room video with a hit in it: first you just sit there, and the effect starts so that it shows at the hit.
+    const cue = this.cue = slot.effect.needsRoom && this.film?.cue || null; this.lead = cue ? Math.max(0, cue.hit - (slot.effect.strike || 0)) : 0; if (cue) this.hand = this.c.toOutput(cue, this.settings.mirror);
     this.live = slot; slot.fx.trigger({ ...this.hand, aspect: this.c.w / this.c.h, seed: (now | 0) || 1 }); this.t0 = now; this.c.resetMask(); this.phase = ''; this.face = null;
     // An effect with a `drive` is led by the hands instead of a fixed clock. Without live hands (Play button) it plays its own script.
     if (at) this.tips = null; this.run = slot.effect.drive ? slot.effect.drive({ at: this.hand, aspect: this.c.w / this.c.h, live: !!this.tips }) : null;
-    this.emit('start', { effect: slot.effect, tl: slot.effect.timeline(0, this.settings) }); return true;
+    this.begun = false; if (!this.lead) this.begin(); return true;
+  }
+  get play() { return this.cue?.away >= 0 ? { ...this.settings, hold: this.cue.away } : this.settings; }
+  begin() { this.begun = true; this.emit('start', { effect: this.live.effect, tl: { ...this.live.effect.timeline(0, this.play), hit: this.cue ? this.live.effect.strike || 0 : null } }); }
+  // Before the hit: the room video, with you cut out of the live camera on top.
+  timeline(t) {
+    const fx = this.live.effect, at = t - this.lead; if (!this.lead) return fx.timeline(t, this.play);
+    if (at < 0) return { ...fx.timeline(0, this.play), phase: 'wait', t: at, snap: -1, swap: Math.min(1, t / 0.3) };
+    if (!this.begun) this.begin(); const tl = fx.timeline(at, this.play); if (at < 1) tl.swap = 1; return tl;
   }
   // Scores every sign on every hand. Returns the slot that has been held long enough, if any.
   look(src, now, w, h) {
@@ -96,7 +106,7 @@ export class Engine {
     const d = clock(); let q = LEVELS[s.quality === 'auto' ? this.level : +s.quality], tl = null, e = d;
     if (this.playing) {
       const t = (now - this.t0) / 1000, dt = Math.min(0.4, (now - (this.prev || now)) / 1000); if (this.tips) this.glide(dt, now);
-      tl = this.run ? this.run.step(now === this.t0 ? 0 : dt, this.tips, { ...s, talk: this.talk?.() || 0 }) : this.live.effect.timeline(t, s);
+      tl = this.run ? this.run.step(now === this.t0 ? 0 : dt, this.tips, { ...s, talk: this.talk?.() || 0 }) : this.timeline(t);
       if (tl.phase === 'done') { this.stop(); tl = null; for (const x of this.slots) x.hold.update(0, now); }
       else {
         if (tl.phase !== this.phase) this.emit('phase', this.phase = tl.phase);
