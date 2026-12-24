@@ -11,5 +11,10 @@ test('waits for the fingers, then merges and fires, with no sudden change of siz
   const { seen, jump } = play(t => { const k = Math.min(1, Math.max(0, (t - 6) / 1.5)); return { right: hand(0.7 - 0.18 * k), left: hand(0.3 + 0.18 * k) }; });
   assert.ok(seen.merge > 6.5 && seen.merge < 7.6, 'merge at ' + seen.merge); assert.ok(seen.beam > seen.purple && seen.done > seen.after); assert.ok(jump < 0.04, 'jump ' + jump);
 });
+test('locks before it fires: the start point ignores the hand, and the room does not shake while merging', () => {
+  const d = drive({ at: { x: 0.7, y: 0.5 }, live: true }), at = []; let r;
+  for (let t = 0; t < 12; t += 1 / 30) { const k = Math.min(1, Math.max(0, (t - 3) / 1)), wave = 0.03 * Math.sin(t * 9); r = d.step(1 / 30, { right: hand(0.7 - 0.18 * k + wave), left: hand(0.3 + 0.18 * k) }, {}); if (r.phase === 'merge' || r.phase === 'hold') assert.equal(r.shake, 0); if (r.phase === 'beam') at.push(r.purple.x); }
+  assert.ok(at.length > 40); assert.equal(new Set(at).size, 1);
+});
 test('touching fingers hide one hand: still merges', () => { const { seen } = play(t => ({ right: hand(t < 4 ? 0.7 : 0.56), left: hand(t < 4 ? 0.3 : 0.44, Math.max(0, t - 4.5)) })); assert.ok(seen.purple); });
 test('hands put down before touching: fades out, does not fire', () => { const { seen } = play(t => ({ right: hand(0.7, Math.max(0, t - 3)), left: hand(0.3, Math.max(0, t - 3)) })); assert.ok(!seen.merge); assert.ok(seen.done < 7, 'done at ' + seen.done); });

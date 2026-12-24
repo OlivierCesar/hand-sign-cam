@@ -13,20 +13,21 @@ import { NOISE } from './noise.js';
 
 export const id = 'hollow-purple';
 export const label = 'Hollow Purple';
-export const about = 'Raise both index fingers: red on the right, blue on the left. Touch them together to make purple. It stays on your right index, then fires at the camera.';
+export const about = 'Raise both index fingers: red on the right, blue on the left. Touch them together to make purple. It stays on your right index, then locks on and fires at the middle of the camera.';
 export const sign = 'two-index';
+export const line = 'Hollow... Purple.'; // what the computer voice says, see voice.js
 export const phases = { red: 0.9, blue: 0.9, hold: 1.4, merge: 1.4, purple: 2.3, beam: 1.9, after: 2.2 }; // hold lasts until your fingers touch
 export const warmAt = [0.5, 2.5, 4.2, 6, 7.3, 8.3, 9.4];
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const step = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); };
 const mix = (a, b, k) => a + (b - a) * k, blend = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k) });
-const names = Object.keys(phases), TOUCH = 0.17; // fingertip distance that counts as touching, in picture heights
+const names = Object.keys(phases), LOCK = 0.35, TOUCH = 0.17; // fingertip distance that counts as touching, in picture heights
 
 // One performance. step(dt, tips) moves it on and returns everything the picture needs. Points: centre 0, height 1, y up.
 export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false } = {}) {
   const P = p => ({ x: (p.x - 0.5) * aspect, y: 0.5 - p.y }), home = P(at);
-  let n = 0, ts = 0, T = 0, R = home, L = home, from = null, gap = 1, quit = 0, front = 0;
+  let n = 0, ts = 0, T = 0, R = home, L = home, from = null, gap = 1, quit = 0, front = 0, locked = null;
   const next = () => { ts -= phases[names[n]]; n++; };
   return {
     step(dt, tips, { calm = false } = {}) {
@@ -43,6 +44,8 @@ export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false 
         else quit = 0;
       }
       if (n > 2) while (n < names.length && ts >= phases[names[n]]) next();
+      // Lock: just before it fires, the start point stops following the hand, so the shot runs in one straight line to the middle.
+      if (locked) R = locked; else if (n > 4 || (n === 4 && ts >= phases.purple - LOCK)) locked = R;
       const ph = quit > 0.6 ? 'done' : phase(), i = n, m = i < 3 ? 0 : i > 3 ? 1 : clamp(ts / phases.merge), b = i === 5 ? ts : 0, a = i === 6 ? clamp(ts / phases.after) : i > 6 ? 1 : 0, fade = 1 - step(0, 0.6, quit);
       // the two spheres: on the fingertips, then one spiral into the right index
       let r = R, l = L; const near = i < 3 ? step(0.75, TOUCH, d) * step(0.2, 0.9, T - phases.red) : 1;
@@ -60,8 +63,9 @@ export function drive({ at = { x: 0.5, y: 0.45 }, aspect = 16 / 9, live = false 
         phase: ph, end: 0, marks: {}, follow: a === 0, near: near * fade, join: i < 3 ? near * 0.55 * fade : i === 3 ? 0.55 + 0.45 * step(0, 0.5, m) : 0,
         red: { ...r, r: 0.060 * grow(0.15, 0.75) * small * breathe }, blue: { ...l, r: 0.060 * grow(phases.red, 0.75) * small * breathe },
         purple: { ...(i === 3 ? blend(r, l, 0.5) : R), r: born * (i >= 4 ? tight : 1) * (i > 5 ? 0 : 1) }, spark: i === 3 ? step(0.60, 0.94, m) * 0.75 : i === 4 ? 0.75 * (1 - step(0, 0.55, ts)) : 0,
+        lock: i === 4 ? step(phases.purple - LOCK - 0.35, phases.purple - 0.05, ts) : i === 5 ? 1 - step(0, 0.3, b) : 0,
         front, wide, white: i === 5 ? step(1.05, 1.62, b) : i > 5 ? 1 : 0, after: a, dark: step(0, 1.15, T) * (0.86 + 0.10 * step(0, 1, m)) * fade * (1 - step(0.05, 0.85, a)),
-        shake: calm ? 0 : 0.0015 * near * near + 0.0022 * (i === 3 ? m : 0) + (i === 4 ? 0.0035 * step(1.5, 2.3, ts) : 0) + (i === 5 ? 0.0045 + 0.010 * step(0.3, 1.2, b) * (1 - step(1.2, 1.7, b)) : 0) + 0.004 * (a > 0 ? Math.pow(1 - a, 3) : 0),
+        shake: calm ? 0 : (i === 5 ? 0.012 * step(0, 0.9, b) * (1 - step(1.2, 1.7, b)) : 0) + 0.004 * (a > 0 ? Math.pow(1 - a, 3) : 0),
         soft: calm ? 0.45 : 1, bloom: Math.min(1, T / 0.4) * fade * (1 - step(0.5, 1, a)), awake: step(0.1, 1.3, T) * fade * (1 - step(0.45, 1, a)), eyes: step(0.3, 1.2, T) * fade * (1 - step(0.35, 0.9, b)) * (a > 0 ? step(0.2, 0.45, a) * (1 - step(0.5, 0.95, a)) : 1),
       };
     },
@@ -72,7 +76,7 @@ export function timeline(t, s = {}) { const d = drive(); let r = d.step(0, null,
 
 const FS = NOISE + `
 in vec2 vUv; out vec4 o;
-uniform sampler2D uCam,uMask; uniform float uAspect,uTime,uT,uJoin,uSpark,uFront,uWide,uWhite,uAfter,uDark,uShake,uSoft,uPower; uniform vec3 uRed,uBlue,uPur;
+uniform sampler2D uCam,uMask; uniform float uAspect,uTime,uT,uJoin,uSpark,uFront,uWide,uWhite,uAfter,uDark,uShake,uSoft,uPower,uLock; uniform vec3 uRed,uBlue,uPur;
 const vec3 RED=vec3(1.,.045,.03),BLUE=vec3(.03,.20,1.),PUR=vec3(.46,.06,1.);
 float mk(vec2 u){return texture(uMask,u).r;}
 vec3 lin(vec3 c){return pow(max(c,0.),vec3(2.2));}
@@ -98,15 +102,11 @@ vec3 orb(vec2 p,vec3 s,vec3 col,float dir,float seed){ if(s.z<.001)return vec3(0
 void main(){
   vec2 A=vec2(uAspect,1.),sh=(vec2(noise(vec2(uTime*13.,1.)),noise(vec2(uTime*13.,7.)))-.5)*2.*uShake,uv=vUv+sh,p=(vUv-.5)*A,h=uPur.xy;
   vec3 R=uRed,B=uBlue,peak=uSoft>.9?vec3(.80,.52,1.):vec3(.34,.13,.62); 
-  // the beam axis runs from the finger (one step in front of the lens) to a point just beside the lens, so you see it coming
-  vec3 A0=vec3(h,1.2),E=vec3(h*.10+vec2(.02,-.15),0.),Bx=E-A0,tip=A0+Bx*uFront; float zoom=1.2/max(tip.z,.06);
+  // the beam axis runs from the finger (one step in front of the lens) to a point right in front of the lens, so on screen it runs to the exact middle
+  vec3 A0=vec3(h,1.2),E=vec3(0.,0.,.30),Bx=E-A0,tip=A0+Bx*uFront; float zoom=1.2/max(tip.z,.06);
   vec2 aim=uFront>0.?tip.xy*zoom:h; float pr=uAfter>0.?0.:uPur.z*zoom,headA=1.-smoothstep(.80,.97,uFront); vec2 dp=p-aim; float rp=length(dp);
   if(uFront>0.)pr=min(pr,2.5);
-  // the air bends: red pushes, blue pulls, purple swallows
-  vec2 q=vec2(0.); 
-  if(R.z>.001){vec2 d=p-R.xy;q-=d*exp(-dot(d,d)/(R.z*R.z*5.))*.45;} if(B.z>.001){vec2 d=p-B.xy;q+=d*exp(-dot(d,d)/(B.z*B.z*5.))*.75;}
-  if(pr>.001)q+=dp*exp(-max(rp/pr-1.,0.)*2.2)*.42*headA;
-  uv=clamp(uv+q/A,.001,.999);
+  uv=clamp(uv,.001,.999); // the room behind the spheres stays still
   vec3 cam=lin(texture(uCam,uv).rgb); float m=smoothstep(.25,.8,mk(uv)),l=dot(cam,vec3(.2126,.7152,.0722));
   // light on the person and the room
   vec3 light=vec3(0.),rim=vec3(0.); vec3 L[3]; vec3 C[3]; L[0]=R;C[0]=RED;L[1]=B;C[1]=BLUE;L[2]=vec3(aim,min(pr,.30)*headA+(uFront>0.?.10+uWide*.4:0.));C[2]=PUR;
@@ -122,6 +122,8 @@ void main(){
   c+=(orb(p,R,RED,1.,3.)+orb(p,B,BLUE,-1.,8.))*uPower*mix(1.,uSoft,.4);
   if(uJoin>.02&&R.z>.001){float j=smoothstep(.02,.6,uJoin); for(int i=0;i<3;i++){float b=bolt(p,R.xy,B.xy,float(i)*13.,.13);c+=(vec3(1.,.9,1.)*exp(-b*900.)*2.+mix(RED,BLUE,.5+.5*sin(float(i)*2.1))*exp(-b*75.)*.55)*j*step(.35,h11(floor(uTime*14.)+float(i)*5.));}
     c+=PUR*exp(-length(p-(R.xy+B.xy)*.5)*(18.-8.*uJoin))*smoothstep(.5,1.,uJoin)*1.2;}
+  if(uLock>.001){float len=length(h),x=len>.01?dot(p,-h/len)+len:0.,y=len>.01?abs(dot(p,vec2(-h.y,h.x)/len)):1.,rr=length(p),R0=mix(.16,.045,uLock); // aim: a thin line to the middle and a ring that closes on it
+    c+=mix(PUR,vec3(1.,.8,1.),.5)*(exp(-y*420.)*smoothstep(0.,.04,x)*smoothstep(len*uLock+.002,len*uLock-.03,x)*.8+exp(-abs(rr-R0)*420.)*.9)*uLock*uSoft;}
   if(uSpark>0.){float a=abs(dp.y)*(60.+400.*abs(dp.x)),b=abs(dp.x)*(60.+400.*abs(dp.y)); c+=(vec3(1.)*exp(-rp*150.)*5.+vec3(.8,.6,1.)*(exp(-a)*exp(-abs(dp.x)*9.)+exp(-b)*exp(-abs(dp.y)*14.))*1.3+PUR*exp(-rp*22.)*.7)*uSpark;}
   // the beam, behind its own head: distance from the view ray to the beam's axis, in space
   if(uFront>0.&&uAfter<=0.){ vec3 D=normalize(vec3(p,1.2)); float b=dot(D,Bx),cc=dot(Bx,Bx),da=dot(D,A0),u=clamp((b*da-dot(Bx,A0))/max(cc-b*b,1e-5),0.,uFront),s=max(da+u*b,0.); vec3 v=A0+Bx*u-D*s; float x=length(v)/uWide;
@@ -168,7 +170,7 @@ export function create(gl) {
       gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, out.fbo); gl.viewport(0, 0, out.w, out.h);
       use(gl, a, { uCam: video, uMask: mask, uAspect: aspect, uTime: time % 1000, uT: t, uPower: 0.6 + 0.4 * intensity, uRed: v(tl.red), uBlue: v(tl.blue), uPur: v(tl.purple),
-        uJoin: tl.join, uSpark: tl.spark, uFront: tl.front, uWide: tl.wide, uWhite: tl.white, uAfter: tl.after, uDark: tl.dark, uShake: tl.shake, uSoft: tl.soft });
+        uJoin: tl.join, uSpark: tl.spark, uFront: tl.front, uWide: tl.wide, uWhite: tl.white, uAfter: tl.after, uDark: tl.dark, uShake: tl.shake, uSoft: tl.soft, uLock: tl.lock });
       quad(gl);
     },
   };

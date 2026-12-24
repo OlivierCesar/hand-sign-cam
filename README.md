@@ -36,7 +36,7 @@ On Mac or Linux, run `node server.mjs` and open http://localhost:4173.
 | Esc | Stop, and show the controls |
 | H | Hide or show the controls |
 
-**Voice.** With **Sound** on, a voice installed on your computer says the line for Hollow Purple. To use another one, pick an audio file under **Purple voice**. It stays in your browser. This project contains no audio from the show; only add clips you have the right to use.
+**Voice.** With **Sound** on, a voice installed on your computer says the name of Infinite Void and Hollow Purple. To use another one, pick an audio file under **Void voice** or **Purple voice**. It stays in your browser. This project contains no audio from the show; only add clips you have the right to use.
 
 ## Use it in a call
 

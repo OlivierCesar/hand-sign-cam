@@ -13,6 +13,7 @@ export const id = 'infinite-void';
 export const label = 'Infinite Void';
 export const about = 'Domain expansion: lines of light rush out of your crossed fingers, then a black hole opens behind you and white tears through space.';
 export const sign = 'crossed-fingers';
+export const line = 'Infinite... Void.'; // what the computer voice says, see voice.js
 export const phases = { dark: 0.4, tunnel: 1.9, drift: 0.8, flood: 1.9 }; // "void" lasts for the duration setting
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -21,14 +22,16 @@ const step = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (
 export function timeline(t, { hold = 8, calm = false } = {}) {
   const a = phases.dark, b = a + phases.tunnel, c = b + phases.drift, d = c + hold, end = d + phases.flood;
   const inTunnel = t >= a && t < b, inDrift = t >= b && t < c, inVoid = t >= c;
+  // Each shot fades into the next: `prev` keeps moving underneath while `mix` goes from 0 to 1.
   return {
     phase: t < a ? 'dark' : t < b ? 'tunnel' : t < c ? 'drift' : t < d ? 'void' : t < end ? 'flood' : 'done', end,
     awake: step(0.1, 1.3, t) * (1 - step(end - 0.5, end, t)), // white hair and blue eyes, see awaken.js
     marks: { rush: a, drift: b, void: c, tear: c + Math.min(2.6, hold * 0.35), collapse: d },
     shot: inTunnel ? 1 : inDrift ? 2 : inVoid ? 3 : 0,
     shotT: inTunnel ? t - a : inDrift ? t - b : inVoid ? t - c : 0,
-    dark: step(0, 0.3, t),
-    white: inVoid ? (1 - step(0.12, 0.95, t - c)) * (calm ? 0.35 : 1) : inDrift ? step(c - 0.12, c, t) * (calm ? 0.35 : 1) : 0,
+    prev: inTunnel ? 0 : inDrift ? 1 : inVoid ? 2 : 0, prevT: inDrift ? t - a : inVoid ? t - b : 0, mix: inTunnel ? step(a, a + 0.5, t) : inDrift ? step(b, b + 0.5, t) : inVoid ? step(c, c + 0.7, t) : 1,
+    dark: step(0, 0.55, t),
+    white: inVoid ? (1 - step(0.1, 1.3, t - c)) * (calm ? 0.35 : 1) : inDrift ? step(c - 0.45, c, t) * (calm ? 0.35 : 1) : 0,
     tear: clamp((t - c - Math.min(2.6, hold * 0.35)) / 1.1) * (1 + 0.12 * clamp((t - c - 3.6) / 8)),
     flood: step(d, d + 0.95, t), open: clamp((t - d - 1.05) / (phases.flood - 1.05)),
     soft: calm ? 0.4 : 1,
@@ -38,49 +41,49 @@ export function timeline(t, { hold = 8, calm = false } = {}) {
 
 const SKY_FS = NOISE + `
 in vec2 vUv; out vec4 o;
-uniform float uAspect,uShot,uS,uTime,uSoft,uSide; uniform vec2 uSun,uHand;
+uniform float uAspect,uShot,uS,uPrev,uPrevS,uMix,uTime,uSoft,uSide; uniform vec2 uSun,uHand; float S;
 
 // ---- shot 1: lines rushing out of the hand
 vec3 ray(float h){return h<.26?vec3(.85,.05,.22):h<.52?vec3(.78,.13,.92):h<.72?vec3(.30,.10,.98):h<.86?vec3(1.,.45,.95):vec3(1.,.93,1.);}
 vec3 tunnel(vec2 p,vec2 c){
   vec2 d=p-c; float r=length(d)+1e-4,a=atan(d.y,d.x)/6.28318+.5;
   // some sectors are packed and glow, others stay black
-  vec2 ca=vec2(cos(a*6.28318),sin(a*6.28318)); float sector=smoothstep(.46,.74,noise(ca*2.6+3.)*.7+noise(ca*6.+9.+uS*.4)*.3+.10*smoothstep(-.2,.9,ca.y));
-  float glowN=fbm(ca*7.+vec2(r*1.2-uS*2.4,0.));
+  vec2 ca=vec2(cos(a*6.28318),sin(a*6.28318)); float sector=smoothstep(.46,.74,noise(ca*2.6+3.)*.7+noise(ca*6.+9.+S*.4)*.3+.10*smoothstep(-.2,.9,ca.y));
+  float glowN=fbm(ca*7.+vec2(r*1.2-S*2.4,0.));
   vec3 col=vec3(.012,.0,.022)+vec3(.62,.10,.80)*sector*glowN*smoothstep(.05,.7,r)*.80+vec3(.20,.03,.26)*pow(fbm(p*2.4+4.),1.6);
-  float grow=smoothstep(0.,.5,uS)*2.4;
+  float grow=smoothstep(0.,.5,S)*2.4;
   for(int k=0;k<4;k++){float K=float(k),N=46.+K*34.,u=a*N,id=mod(floor(u),N),h=h11(id*1.7+K*53.1),h2=h11(id+K*17.9+.5);
     float on=step(.83-.52*sector,h), off=abs(fract(u)-.5-(h2-.5)*.5)/N*6.28318*r;
     float w=(.0008+.0050*r*h2*h2*h2)*(1.+sector*.6);
-    float z=fract(log(r+.03)*.55-uS*(1.05+h*.9)+h2*7.); // dashes flying outward, stretched by perspective
+    float z=fract(log(r+.03)*.55-S*(1.05+h*.9)+h2*7.); // dashes flying outward, stretched by perspective
     float dash=smoothstep(0.,.12,z)*smoothstep(1.,.45+.4*h,z), line=smoothstep(w+.0014,w*.35,off), halo=exp(-off/(w*5.+.002));
     vec3 c2=ray(h11(id*3.1+K*9.7));
     col+=on*dash*(line*mix(c2,vec3(1.),.12)*1.25+halo*c2*.34)*smoothstep(.03,.16,r)*smoothstep(grow,grow-.4,r);}
   // white tears flying past
-  float best=-1.; for(int i=0;i<6;i++){float I=float(i),q=fract(uS*.52+h11(I*7.3+1.)),an=I*1.047+h11(I+2.)*1.2,sz=.03+.30*q*q;
+  float best=-1.; for(int i=0;i<6;i++){float I=float(i),q=fract(S*.52+h11(I*7.3+1.)),an=I*1.047+h11(I+2.)*1.2,sz=.03+.30*q*q;
     vec2 e=vec2(cos(an),sin(an)),g=d-e*(.10+1.35*q*q); vec2 l=vec2(dot(g,e),dot(g,vec2(-e.y,e.x)))/sz;
     float f=.30-length(l*vec2(.62,1.5)); best=max(best,(paint(f*.8,l*.55+I*13.)-.10)*smoothstep(.0,.15,q));}
-  col=mix(col,vec3(1.,.90,1.),smoothstep(.0,.05,best)*step(.12,uS))+vec3(.75,.2,.9)*exp(-abs(min(best,0.))*9.)*.10;
-  col+=vec3(.9,.55,1.)*exp(-r*9.)*(.5+1.2*exp(-uS*3.));
+  col=mix(col,vec3(1.,.90,1.),smoothstep(.0,.05,best)*step(.12,S))+vec3(.75,.2,.9)*exp(-abs(min(best,0.))*9.)*.10;
+  col+=vec3(.9,.55,1.)*exp(-r*9.)*(.5+1.2*exp(-S*3.));
   return col;}
 
 // ---- shot 2: bubbles in dark water
 vec3 bubbles(vec2 p){
   vec3 c=vec3(.006,.018,.022)+vec3(.06,.17,.18)*fbm(p*1.6+uTime*.05);
-  for(int L=0;L<4;L++){float k=float(L),s=2.1+k*k*1.5+k; vec2 q=p*s*(1.-uS*.10)+vec2(k*3.7,-uS*(.35+.1*k)+k*5.1),i=floor(q);
+  for(int L=0;L<4;L++){float k=float(L),s=2.1+k*k*1.5+k; vec2 q=p*s*(1.-S*.10)+vec2(k*3.7,-S*(.35+.1*k)+k*5.1),i=floor(q);
     for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=i+vec2(x,y),r=h22(g+k*11.); float R=.10+.30*h21(g+k+2.)*h21(g+k+2.);
       if(h21(g+k*3.+8.)<.45)continue; vec2 d=(q-g-.2-.6*r)/R; float l=length(d); if(l>1.15)continue;
       float in1=smoothstep(1.03,.97,l),rim=pow(clamp(l,0.,1.),5.); float tex=fbm(d*1.8+g*3.);
       vec3 b=vec3(.03,.06,.065)+vec3(.58,.80,.78)*rim*(.35+.65*smoothstep(-.9,.9,d.y-d.x*.5))+vec3(.5,.7,.68)*pow(tex,3.)*1.6+vec3(1.)*smoothstep(.22,.0,length(d-vec2(-.34,.42)))*.9;
       c=mix(c,b,in1*(.92-.16*k));}}
-  vec2 g=p*30.+vec2(0.,-uS*1.2),i=floor(g); c+=vec3(.5,.7,.7)*step(.86,h21(i))*smoothstep(.22,.0,length(fract(g)-.5-(h22(i)-.5)*.6))*.5;
+  vec2 g=p*30.+vec2(0.,-S*1.2),i=floor(g); c+=vec3(.5,.7,.7)*step(.86,h21(i))*smoothstep(.22,.0,length(fract(g)-.5-(h22(i)-.5)*.6))*.5;
   return c;}
 
 // ---- shot 3: the black hole
 vec3 stars(vec2 p,float cell,float keep){vec2 g=p*cell,i=floor(g),f=fract(g)-.5,r=h22(i);
   return step(keep,h21(i+9.7))*smoothstep(.07,.0,length(f-(r-.5)*.7))*mix(vec3(.6,.75,1.),vec3(1.),r.y)*(.3+1.6*r.x*r.x);}
 vec3 hole(vec2 p){
-  p*=1.-.05*(1.-exp(-uS*.35)); p.x*=uSide; vec2 sun=vec2(uSun.x*uSide,uSun.y); // always drawn with the hole on the right, then flipped
+  p*=1.-.05*(1.-exp(-S*.35)); p.x*=uSide; vec2 sun=vec2(uSun.x*uSide,uSun.y); // always drawn with the hole on the right, then flipped
   vec2 d=p-sun; float r=length(d)+1e-4,a=atan(d.y,d.x),R=.198*(1.+.012*sin(uTime*.6)),x=r/R,spin=uTime*.10;
   vec3 c=vec3(.003,.005,.012)+vec3(.05,.15,.24)*smoothstep(.25,-.45,p.y)*fbm(p*1.5+2.)*1.3+stars(p,24.,.86)+stars(p*1.4+3.,46.,.90)*.4;
   // cloud bank drifting off on the far side
@@ -105,18 +108,26 @@ vec3 hole(vec2 p){
   c+=vec3(.24,.50,.58)*pow(fbm(vec2(hr*5.,e.x*2.+e.y)),2.)*smoothstep(2.0,2.6,hr)*exp(-(hr-2.2)*.9)*.8*smoothstep(-.6,.5,hd.y/R);
   c*=1.-smoothstep(1.015,.985,x);
   return c;}
+vec3 shot(float n,vec2 p,vec2 h){return n>2.5?hole(p):n>1.5?bubbles(p):n>.5?tunnel(p,h)*uSoft:vec3(0.);}
 void main(){
-  vec2 p=(vUv-.5)*vec2(uAspect,1.),h=(uHand-.5)*vec2(uAspect,1.); vec3 c=vec3(0.);
-  if(uShot>2.5)c=hole(p); else if(uShot>1.5)c=bubbles(p); else if(uShot>.5)c=tunnel(p,h)*uSoft;
+  vec2 p=(vUv-.5)*vec2(uAspect,1.),h=(uHand-.5)*vec2(uAspect,1.); S=uS; vec3 c=shot(uShot,p,h);
+  if(uMix<1.&&uPrev>.5){S=uPrevS;c=mix(shot(uPrev,p,h),c,uMix);}
   o=vec4(max(c,0.),1.);
 }`;
 
 // White paint, the person in front, and the light on them.
 const MIX_FS = NOISE + `
 in vec2 vUv; out vec4 o;
-uniform sampler2D uCam,uMask,uSky; uniform float uAspect,uShot,uS,uTime,uDark,uWhite,uTear,uFlood,uOpen,uPower,uSide,uSoft; uniform vec2 uSun,uHand,uPx;
+uniform sampler2D uCam,uMask,uSky; uniform float uAspect,uShot,uS,uPrev,uMix,uTime,uDark,uWhite,uTear,uFlood,uOpen,uPower,uSide,uSoft; uniform vec2 uSun,uHand,uPx;
 float mk(vec2 u){return texture(uMask,u).r;}
 vec3 lin(vec3 c){return pow(max(c,0.),vec3(2.2));}
+vec3 halo(float n){return n<.5?vec3(0.):n<1.5?vec3(.9,.25,.85):vec3(.55,.72,1.);}
+vec3 person(float n,vec3 cam,float l,float hr,float edge,float wideEdge){ vec3 fg=cam;
+  if(n<.5)fg=mix(cam,cam*vec3(.20,.15,.28)+vec3(.45,.25,.7)*exp(-hr*9.)*.25,uDark);
+  else if(n<1.5){float k=pow(clamp(l*1.25,0.,1.),1.25);fg=mix(vec3(.030,.004,.045),vec3(.98,.62,.92),k)*.80+cam*.16+vec3(1.,.35,.95)*wideEdge*.75*(.7+.3*noise(vec2(uTime*9.,1.)))+vec3(.6,.2,.8)*exp(-hr*7.)*.22;}
+  else if(n<2.5)fg=mix(vec3(l),cam,.3)*vec3(.42,.60,.60)*.75+vec3(.5,.8,.8)*wideEdge*.40;
+  else{float k=pow(clamp(l*1.12,0.,1.),1.12); fg=mix(vec3(k),cam,.34)*vec3(.62,.72,.92)*.82+vec3(.75,.86,1.)*(edge*1.05+wideEdge*.45); fg=mix(fg,mix(vec3(l),cam,.6)*1.05+.05,max(uFlood,uWhite*.75));}
+  return fg;}
 void main(){
   vec2 uv=vUv,p=(uv-.5)*vec2(uAspect,1.); vec3 cam=lin(texture(uCam,uv).rgb);
   float m=smoothstep(.28,.78,mk(uv)*.5+.125*(mk(uv+vec2(uPx.x,0.)*1.5)+mk(uv-vec2(uPx.x,0.)*1.5)+mk(uv+vec2(0.,uPx.y)*1.5)+mk(uv-vec2(0.,uPx.y)*1.5)));
@@ -126,7 +137,7 @@ void main(){
 
   // background
   vec3 bg=mix(cam,cam*.0+vec3(.10,.05,.16)*exp(-hr*6.),uDark),sky=lin(texture(uSky,uv).rgb)*uPower;
-  if(uShot>.5)bg=sky;
+  if(uShot>.5)bg=uPrev<.5?mix(bg,sky,uMix):sky;
   float ink=0.,lip=0.;
   if(uTear>0.&&uShot>2.5){ // a torn white band crosses the void from the far side and over the hole
     vec2 s=vec2(p.x*uSide,p.y); float reach=mix(-1.25,1.35,1.-pow(1.-min(uTear,1.),2.6)),mid=.02-.20*s.x+.05*sin(s.x*4.+1.),wide=(.085+.17*smoothstep(.35,-.9,s.x))*max(uTear,.6);
@@ -137,13 +148,9 @@ void main(){
   bg*=1.-lip*.5*(1.-uFlood); bg=mix(bg,paper,ink); bg=mix(bg,paper,uWhite);
 
   // the person: lit by whatever is behind them
-  vec3 fg=cam; float edge=m*(1.-near),wideEdge=m*(1.-far);
-  if(uShot<.5)fg=mix(cam,cam*vec3(.20,.15,.28)+vec3(.45,.25,.7)*exp(-hr*9.)*.25,uDark);
-  else if(uShot<1.5){float k=pow(clamp(l*1.25,0.,1.),1.25);fg=mix(vec3(.030,.004,.045),vec3(.98,.62,.92),k)*.80+cam*.16+vec3(1.,.35,.95)*wideEdge*.75*(.7+.3*noise(vec2(uTime*9.,1.)))+vec3(.6,.2,.8)*exp(-hr*7.)*.22;}
-  else if(uShot<2.5)fg=mix(vec3(l),cam,.3)*vec3(.42,.60,.60)*.75+vec3(.5,.8,.8)*wideEdge*.40;
-  else{float k=pow(clamp(l*1.12,0.,1.),1.12); fg=mix(vec3(k),cam,.34)*vec3(.62,.72,.92)*.82+vec3(.75,.86,1.)*(edge*1.05+wideEdge*.45); fg=mix(fg,mix(vec3(l),cam,.6)*1.05+.05,max(uFlood,uWhite*.75));}
+  float edge=m*(1.-near),wideEdge=m*(1.-far); vec3 fg=person(uShot,cam,l,hr,edge,wideEdge); if(uMix<1.)fg=mix(person(uPrev,cam,l,hr,edge,wideEdge),fg,uMix);
   float glow=(1.-m)*far*far; // thin halo around the outline, as in the reference
-  if(uShot>.5)bg+=(uShot<1.5?vec3(.9,.25,.85):vec3(.55,.72,1.))*glow*.55*(1.-ink)*(1.-uWhite);
+  if(uShot>.5)bg+=mix(halo(uPrev),halo(uShot),uMix)*glow*.55*(1.-ink)*(1.-uWhite);
   vec3 c=mix(bg,fg,m); vec2 z=(uv-.5)*1.2; c*=1.-.42*dot(z,z)*uDark*(1.-max(ink,uWhite))*(1.-uFlood);
   if(uOpen>0.){float e=uOpen*uOpen*(3.-2.*uOpen),v=paint(e*2.0-.75-.45*fbm(p*1.3+9.),p*.8+11.)-.05;c=mix(c,cam,max(smoothstep(0.,.012,v),step(.999,uOpen)));c=mix(c,cam,m*e);}
   o=vec4(c,1.);
@@ -158,7 +165,7 @@ export function create(gl) {
     render({ w, h, aspect, quality, time, tl, hand, intensity, video, mask, out }) {
       const k = Math.min(1, quality.scale * 1.1), sw = Math.round(w * k), sh = Math.round(h * k);
       if (!sky || sky.w !== sw || sky.h !== sh) { free(gl, sky); sky = target(gl, sw, sh); }
-      const u = { uAspect: aspect, uShot: tl.shot, uS: tl.shotT, uTime: time % 1000, uSoft: tl.soft, uSide: side, uPower: 0.6 + 0.4 * intensity, uSun: [side * aspect * 0.25, 0.05], uHand: [hand.x, 1 - hand.y],
+      const u = { uAspect: aspect, uShot: tl.shot, uS: tl.shotT, uPrev: tl.prev, uPrevS: tl.prevT, uMix: tl.mix, uTime: time % 1000, uSoft: tl.soft, uSide: side, uPower: 0.6 + 0.4 * intensity, uSun: [side * aspect * 0.25, 0.05], uHand: [hand.x, 1 - hand.y],
         uDark: tl.dark, uWhite: tl.white, uTear: tl.tear, uFlood: tl.flood, uOpen: tl.open };
       gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       if (tl.shot > 0 && tl.flood < 1) { bind(gl, sky); use(gl, a, u); quad(gl); }
